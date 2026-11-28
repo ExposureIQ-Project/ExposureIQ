@@ -1,0 +1,32 @@
+name: diagnose-windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  env-check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Inspect inherited and explicit environment
+        shell: python
+        run: |
+          import os, subprocess, sys
+          pwsh = r"C:\Program Files\PowerShell\7\pwsh.EXE"
+          script = (
+              "Write-Output ('PSVersion=' + $PSVersionTable.PSVersion.ToString());"
+              "Write-Output ('Is64BitProcess=' + [Environment]::Is64BitProcess);"
+              "Write-Output ('OSArchitecture=' + [Runtime.InteropServices.RuntimeInformation]::OSArchitecture);"
+              "Write-Output ('PROCESSOR_ARCHITECTURE=[' + $env:PROCESSOR_ARCHITECTURE + ']');"
+              "Write-Output ('PROCESSOR_ARCHITEW6432=[' + $env:PROCESSOR_ARCHITEW6432 + ']');"
+              "Write-Output ('GetEnv=[' + [Environment]::GetEnvironmentVariable('PROCESSOR_ARCHITECTURE') + ']');"
+              "Write-Output ('Count=' + @(Get-ChildItem Env: | Where-Object Name -like 'PROCESSOR*').Count)"
+          )
+          for label, env in (("inherited", None), ("explicit", {**os.environ, "PROCESSOR_ARCHITECTURE": "AMD64", "PROCESSOR_ARCHITEW6432": ""})):
+              print("== " + label + " ==")
+              print("parent PROCESSOR_ARCHITECTURE=[" + os.environ.get("PROCESSOR_ARCHITECTURE", "<missing>") + "]")
+              completed = subprocess.run([pwsh, "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script], env=env, capture_output=True, text=True)
+              print(completed.stdout)
+              print("stderr=" + completed.stderr)
