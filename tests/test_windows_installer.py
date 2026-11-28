@@ -53,6 +53,27 @@ def setup(tmp_path):
     harness = tmp_path / "installer-harness.ps1"
     harness.write_text(r'''
 $ErrorActionPreference = 'Stop'
+# Pin architecture inside pwsh: passing PROCESSOR_* through the child
+# environment is unreliable on Windows, where pwsh may clear those variables
+# at startup. Keep the test hermetic and independent of the host architecture.
+[Environment]::SetEnvironmentVariable('PROCESSOR_ARCHITEW6432', $null)
+if ($env:TEST_ARCH) {
+    [Environment]::SetEnvironmentVariable('PROCESSOR_ARCHITECTURE', $env:TEST_ARCH)
+}
+if ($env:TEST_ARCH_WOW64 -and $env:TEST_ARCH_WOW64 -ne '__EMPTY__') {
+    [Environment]::SetEnvironmentVariable('PROCESSOR_ARCHITEW6432', $env:TEST_ARCH_WOW64)
+}
+# The CI runner may have real Nmap/Subfinder installed and registered. Never
+# consult its registry; all tool discovery must stay inside the fake project.
+function Test-Path {
+    [CmdletBinding()]
+    param([string]$LiteralPath, [string]$PathType)
+    if ([string]$LiteralPath -like 'HK*') { return $false }
+    if ($PSBoundParameters.ContainsKey('PathType')) {
+        return Microsoft.PowerShell.Management\Test-Path -LiteralPath $LiteralPath -PathType $PathType
+    }
+    return Microsoft.PowerShell.Management\Test-Path -LiteralPath $LiteralPath
+}
 . $env:TEST_MODULE
 $Config = Get-Content -LiteralPath $env:TEST_CONFIG -Raw | ConvertFrom-Json
 $ProjectDir = $env:TEST_PROJECT
@@ -111,12 +132,15 @@ try {
             TEST_CONFIG=str(manifest), TEST_PROJECT=str(project), TEST_ACTION=action,
             TEST_INSTALLER=str(installer), TEST_ARCHIVE=str(archive),
             TEST_CALLS=str(project / "calls.jsonl"), TEST_PYTHON=sys.executable,
-            PROCESSOR_ARCHITECTURE="AMD64", PROCESSOR_ARCHITEW6432="",
             LOCALAPPDATA=str(project / "Local App Data"), ProgramFiles=str(project / "Program Files"),
             SUBFINDER_PATH="", POWERSHELL_TELEMETRY_OPTOUT="1", POWERSHELL_UPDATECHECK="Off",
         )
         environment["ProgramFiles(x86)"] = str(project / "Program Files x86")
         environment.update(overrides)
+        environment["TEST_ARCH"] = environment.pop("PROCESSOR_ARCHITECTURE", "AMD64")
+        environment["TEST_ARCH_WOW64"] = environment.pop("PROCESSOR_ARCHITEW6432", "") or "__EMPTY__"
+        environment["HOME"] = str(project)
+        environment["USERPROFILE"] = str(project)
         return subprocess.run(
             [powershell, "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(harness)],
             cwd=project, env=environment, capture_output=True, text=True, timeout=45,

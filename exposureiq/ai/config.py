@@ -18,6 +18,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from exposureiq.ai.sanitize import text
 from exposureiq.ai.locations import outside_project
+from exposureiq.private_files import is_private, make_private
 
 DEMO_MODEL = "ExposureIQ demo (offline)"
 LOCAL_BASE = "http://127.0.0.1:11434/v1"
@@ -150,8 +151,8 @@ def load_config() -> AIConfig:
     try:
         if path.is_symlink() or path.parent.is_symlink() or path.stat().st_size > 32768:
             raise ConfigError("AI settings file is unsafe or too large.")
-        if os.name == "posix" and path.stat().st_mode & 0o077:
-            raise ConfigError("AI settings file must be private (mode 0600).")
+        if not is_private(path):
+            raise ConfigError("AI settings file must be private to this user.")
         data = json.loads(path.read_text(encoding="utf-8"))
         allowed = {"mode", "provider", "base_url", "model", "api_key", "consent_base", "developer_mode"}
         if not isinstance(data, dict) or set(data) - allowed:
@@ -181,17 +182,14 @@ def save_config(config: AIConfig) -> AIConfig:
         if path.is_symlink() or path.parent.is_symlink():
             raise ConfigError("AI settings cannot use a symlink.")
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        path.parent.chmod(0o700)
+        make_private(path.parent)
         data = {"mode": config.mode, "provider": config.provider, "base_url": config.base_url,
                 "model": config.model, "api_key": config.api_key, "consent_base": config.consent_base,
                 "developer_mode": config.developer_mode}
         fd, name = tempfile.mkstemp(prefix=".ai-", dir=path.parent)
         temporary = Path(name)
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            if hasattr(os, "fchmod"):
-                os.fchmod(handle.fileno(), 0o600)
-            else:
-                temporary.chmod(0o600)
+            make_private(temporary)
             json.dump(data, handle, ensure_ascii=False, indent=2)
             handle.write("\n")
             handle.flush()

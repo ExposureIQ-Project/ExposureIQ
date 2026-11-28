@@ -15,6 +15,7 @@ from exposureiq.tui.ai_panel import AIPanel, ChatMessage
 from exposureiq.tui.ai_settings import AISettings, RemoteConsent, SettingsDrawer
 from exposureiq.tui.app import ExposureIQApp
 from exposureiq.tui.domain_browser import DomainScreen
+from exposureiq.private_files import is_private
 
 
 def plain(widget):
@@ -39,6 +40,7 @@ def test_top_left_gear_drawer_closes_with_escape_and_uniform_mode_tabs_save_loca
             await pilot.click("#settings")
             await pilot.pause(.2)
             await pilot.click("#drawer-ai-key")
+            await pilot.pause()
             assert isinstance(app.screen, AISettings)
             tabs = list(app.screen.query_one("#ai-modes", Tabs).query(Tab))
             assert {tab.id for tab in tabs} == {"ai-mode-off", "ai-mode-remote", "ai-mode-local"}
@@ -52,7 +54,7 @@ def test_top_left_gear_drawer_closes_with_escape_and_uniform_mode_tabs_save_loca
             await pilot.click("#ai-save")
             assert not isinstance(app.screen, AISettings)
             assert load_config().mode == "local" and not load_config().developer_mode
-            assert config_path().stat().st_mode & 0o777 == 0o600
+            assert is_private(config_path())
     asyncio.run(exercise())
 
 
@@ -128,6 +130,7 @@ def test_off_hides_active_scan_and_domain_ai_and_blocks_programmatic_chat(tmp_pa
             await pilot.click("#domain-settings")
             await pilot.pause(.2)
             await pilot.click("#drawer-ai-key")
+            await pilot.pause()
             await pilot.click("#ai-mode-off")
             await pilot.click("#ai-save")
             await pilot.pause()

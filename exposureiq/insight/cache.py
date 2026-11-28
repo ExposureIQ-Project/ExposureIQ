@@ -10,6 +10,7 @@ from pathlib import Path
 
 from exposureiq.ai.sanitize import compact_json, redact
 from exposureiq.ai.locations import outside_project
+from exposureiq.private_files import is_private, make_private
 
 DIGEST_VERSION = "s5-digest-2"
 
@@ -48,7 +49,7 @@ def get_cached(kind: str, key: str):
         if (not outside_project(path) or path.is_symlink() or path.parent.is_symlink()
                 or path.stat().st_size > 256000):
             return None
-        if os.name == "posix" and (path.stat().st_mode & 0o077 or path.parent.stat().st_mode & 0o077):
+        if not is_private(path):
             return None
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError, UnicodeError):
@@ -63,14 +64,11 @@ def put_cached(kind: str, key: str, value, *, secrets: tuple[str, ...] = ()) -> 
         if not outside_project(path) or directory.is_symlink():
             return False
         directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-        directory.chmod(0o700)
+        make_private(directory)
         fd, name = tempfile.mkstemp(prefix=".cache-", dir=directory)
         temporary = Path(name)
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            if hasattr(os, "fchmod"):
-                os.fchmod(handle.fileno(), 0o600)
-            else:
-                temporary.chmod(0o600)
+            make_private(temporary)
             handle.write(compact_json(redact(value, secrets)) + "\n")
         os.replace(temporary, path)
         return True

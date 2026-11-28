@@ -95,7 +95,9 @@ def list_saved(directory=RESULTS_DIR, limit: int = 200) -> list:
         return []
     entries = []
     for path in paths[:limit]:
-        name = str(path.relative_to(directory))
+        # Domain-relative names are shown in the UI and reused in exports; keep
+        # them portable across platforms instead of leaking native separators.
+        name = path.relative_to(directory).as_posix()
         try:
             snapshot = storage.load_scan(str(path))
         except (OSError, ValueError) as error:

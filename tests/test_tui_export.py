@@ -205,7 +205,13 @@ def test_no_report_flag_still_allows_manual_export(tmp_path):
             await pilot.pause()
             assert not (tmp_path / "report").exists()
             await pilot.click("#export-report")
+            await pilot.pause(.2)
             await pilot.click("#export-html")
+            for _ in range(20):
+                if app.export_worker is not None:
+                    break
+                await pilot.pause(.05)
+            assert app.export_worker is not None
             await app.export_worker.wait()
             await pilot.pause()
             assert Path(app.result["report_exports"]["html"]).is_file()
