@@ -148,7 +148,7 @@ def test_scan_exports_selected_format_without_changing_default_pdf(fmt, tmp_path
             assert calls[0][2] != ui_thread
             assert source.read_bytes() == scan_bytes
             assert pdf.read_bytes() == pdf_bytes
-            assert app.result["report_to"] == str(pdf)
+            assert Path(app.result["report_to"]) == pdf
             assert f"Report {fmt.upper()}" in text(app.query_one("#report-exports", Static))
             assert str(path) in text(app.query_one("#result-log", Static))
             assert not app._exporting
@@ -237,6 +237,8 @@ def test_export_failure_is_readable_and_can_be_retried(tmp_path, monkeypatch):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.pause()
             await pilot.click("#export-report")
+            await pilot.pause()
+            assert isinstance(app.screen, ExportDialog)
             await pilot.click("#export-docx")
             for _ in range(20):
                 if app.export_worker is not None:

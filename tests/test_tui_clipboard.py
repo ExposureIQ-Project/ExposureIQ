@@ -472,6 +472,11 @@ def test_repeated_raw_drags_copy_the_exact_selection_not_the_whole_row(offline):
                 await raw_mouse(pilot, events.MouseDown, table, start)
                 await raw_mouse(pilot, events.MouseMove, table, end)
                 await raw_mouse(pilot, events.MouseUp, table, end)
+                for _ in range(20):
+                    if app.clipboard_worker is not None:
+                        break
+                    await pilot.pause(.05)
+                assert app.clipboard_worker is not None
                 await app.clipboard_worker.wait()
             assert offline == ["example.com", "example.com"]
             assert app.clipboard == app.screen.get_selected_text() == "example.com"

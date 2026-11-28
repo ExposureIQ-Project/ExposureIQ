@@ -120,7 +120,8 @@ def _current_user_sid() -> str:
         _fields_ = [("User", SidAndAttributes)]
 
     token = wintypes.HANDLE()
-    if not advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), 0x0008, ctypes.byref(token)):
+    process = ctypes.c_void_p(kernel32.GetCurrentProcess())
+    if not advapi32.OpenProcessToken(process, 0x0008, ctypes.byref(token)):
         raise OSError("Could not open the current Windows token")
     try:
         length = wintypes.DWORD()
