@@ -21,7 +21,7 @@
     },
     "exposureiq/report/render.py": {
       "capture_sha256": "8597a21e2ee1d8f3d8cf30cbe81399501d12324bad144f189483b2b61e094010",
-      "reason": "Windows CI: deterministic LF export bytes and portable relative output paths."
+      "reason": "Windows CI: deterministic LF bytes for exported HTML."
     },
     "exposureiq/viewer/export.py": {
       "capture_sha256": "77acdbe891f7257e641ff41b0d77b6c2448ac686a52dccc3cae9d71ef6e066ea",

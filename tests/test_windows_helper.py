@@ -188,6 +188,15 @@ function Invoke-Checked {
         "if ($env:TEST_ARCH_WOW64 -and $env:TEST_ARCH_WOW64 -ne '__EMPTY__') {\n"
         "    [Environment]::SetEnvironmentVariable('PROCESSOR_ARCHITEW6432', $env:TEST_ARCH_WOW64)\n"
         "}\n"
+        # Windows PowerShell can restore host tool locations at startup. Pin
+        # them inside the child so discovery never reaches the CI runner.
+        "foreach ($Pair in @(\n"
+        "    [pscustomobject]@{ Name = 'ProgramFiles'; Value = $env:TEST_PROGRAM_FILES },\n"
+        "    [pscustomobject]@{ Name = 'ProgramFiles(x86)'; Value = $env:TEST_PROGRAM_FILES_X86 },\n"
+        "    [pscustomobject]@{ Name = 'LOCALAPPDATA'; Value = $env:TEST_LOCALAPPDATA },\n"
+        "    [pscustomobject]@{ Name = 'HOME'; Value = $env:TEST_HOME },\n"
+        "    [pscustomobject]@{ Name = 'USERPROFILE'; Value = $env:TEST_HOME }\n"
+        ")) { [Environment]::SetEnvironmentVariable($Pair.Name, $Pair.Value) }\n"
         "if ($env:TEST_NATIVE_ARGUMENTS) { $PSNativeCommandArgumentPassing = $env:TEST_NATIVE_ARGUMENTS }\n"
         "function global:Get-Command {\n"
         "    param($Name, $CommandType, $ErrorAction)\n"
@@ -224,6 +233,10 @@ function Invoke-Checked {
             TEST_INSTALLER=str(installer),
             TEST_ARCHIVE=str(archive),
             TEST_POSIX="1" if os.name != "nt" else "",
+            TEST_PROGRAM_FILES=str(tmp_path / "Program Files"),
+            TEST_PROGRAM_FILES_X86=str(tmp_path / "Program Files x86"),
+            TEST_LOCALAPPDATA=str(tmp_path / "Local App Data"),
+            TEST_HOME=str(tmp_path),
             LOCALAPPDATA=str(tmp_path / "Local App Data"),
             ProgramFiles=str(tmp_path / "Program Files"),
             POWERSHELL_TELEMETRY_OPTOUT="1",

@@ -91,10 +91,8 @@ def _resolve_format(output: str | None, requested: str | None) -> str:
 
 
 def _display_path(path: Path | None) -> str | None:
-    """Relative output paths use forward slashes in reports and test output."""
-    if path is None:
-        return None
-    return path.as_posix() if not path.is_absolute() else str(path)
+    """Report paths are kept in the platform's native form for callers."""
+    return str(path) if path is not None else None
 
 
 def _output_paths(output: str | None, fmt: str, target: str, scan_id: str) -> dict[str, Path]:

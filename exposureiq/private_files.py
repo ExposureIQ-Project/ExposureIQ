@@ -19,10 +19,54 @@ _FILE_GENERIC_READ = 0x120089
 _FILE_ALL_ACCESS = 0x001F01FF
 
 
-def _windows_dacl_allows_read(path: Path) -> bool:
-    """True when a broad SID has read rights, or when the ACL cannot be read."""
+def _windows_api():
+    """Load Windows DLLs with explicit signatures for 64-bit handle safety."""
     import ctypes
     from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+
+    # Without argtypes/restype ctypes passes pointers as 32-bit ints. On 64-bit
+    # Windows that truncates HANDLEs such as GetCurrentProcess()'s -1 pseudo
+    # handle, and OpenProcessToken silently fails.
+    kernel32.GetCurrentProcess.argtypes = []
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    kernel32.LocalFree.argtypes = [wintypes.HANDLE]
+    kernel32.LocalFree.restype = wintypes.HANDLE
+    kernel32.OpenProcessToken.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE),
+    ]
+    kernel32.OpenProcessToken.restype = wintypes.BOOL
+
+    advapi32.GetTokenInformation.argtypes = [
+        wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    advapi32.GetTokenInformation.restype = wintypes.BOOL
+    advapi32.ConvertSidToStringSidW.argtypes = [
+        ctypes.c_void_p, ctypes.POINTER(ctypes.c_wchar_p),
+    ]
+    advapi32.ConvertSidToStringSidW.restype = wintypes.BOOL
+    advapi32.ConvertStringSidToSidW.argtypes = [
+        wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_void_p),
+    ]
+    advapi32.ConvertStringSidToSidW.restype = wintypes.BOOL
+    advapi32.GetNamedSecurityInfoW.argtypes = [
+        wintypes.LPCWSTR, ctypes.c_int, wintypes.DWORD,
+        ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
+    advapi32.GetNamedSecurityInfoW.restype = wintypes.DWORD
+    return ctypes, wintypes, kernel32, advapi32
+
+
+def _windows_dacl_allows_read(path: Path) -> bool:
+    """True when a broad SID has read rights, or when the ACL cannot be read."""
+    ctypes, wintypes, kernel32, advapi32 = _windows_api()
 
     class Trustee(ctypes.Structure):
         _fields_ = [
@@ -33,8 +77,11 @@ def _windows_dacl_allows_read(path: Path) -> bool:
             ("ptstrName", ctypes.c_void_p),
         ]
 
-    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32.GetEffectiveRightsFromAclW.argtypes = [
+        ctypes.c_void_p, ctypes.POINTER(Trustee), ctypes.POINTER(wintypes.DWORD),
+    ]
+    advapi32.GetEffectiveRightsFromAclW.restype = wintypes.DWORD
+
     security_descriptor = ctypes.c_void_p()
     dacl = ctypes.c_void_p()
     result = advapi32.GetNamedSecurityInfoW(
@@ -46,7 +93,7 @@ def _windows_dacl_allows_read(path: Path) -> bool:
     try:
         for sid_text in _BROAD_SIDS:
             sid = ctypes.c_void_p()
-            if advapi32.ConvertStringSidToSidW(sid_text, ctypes.byref(sid)) != 0:
+            if advapi32.ConvertStringSidToSidW(sid_text, ctypes.byref(sid)) == 0:
                 return True
             try:
                 trustee = Trustee(None, 0, 0, 0, sid)
@@ -64,8 +111,7 @@ def _windows_dacl_allows_read(path: Path) -> bool:
 
 def _current_user_sid() -> str:
     """Return the current Windows user SID without external dependencies."""
-    import ctypes
-    from ctypes import wintypes
+    ctypes, wintypes, kernel32, advapi32 = _windows_api()
 
     class SidAndAttributes(ctypes.Structure):
         _fields_ = [("Sid", ctypes.c_void_p), ("Attributes", wintypes.DWORD)]
@@ -73,8 +119,6 @@ def _current_user_sid() -> str:
     class TokenUser(ctypes.Structure):
         _fields_ = [("User", SidAndAttributes)]
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
     token = wintypes.HANDLE()
     if not advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), 0x0008, ctypes.byref(token)):
         raise OSError("Could not open the current Windows token")
@@ -84,14 +128,14 @@ def _current_user_sid() -> str:
         buffer = ctypes.create_string_buffer(length.value)
         if not advapi32.GetTokenInformation(token, 1, buffer, length.value, ctypes.byref(length)):
             raise OSError("Could not read the current Windows user")
-        sid = ctypes.cast(buffer, ctypes.POINTER(TokenUser)).contents.User.Sid
+        sid = ctypes.cast(ctypes.cast(buffer, ctypes.c_void_p), ctypes.POINTER(TokenUser)).contents.User.Sid
         text = ctypes.c_wchar_p()
         if not advapi32.ConvertSidToStringSidW(sid, ctypes.byref(text)):
             raise OSError("Could not convert the current Windows user SID")
         try:
             return text.value or ""
         finally:
-            kernel32.LocalFree(text)
+            kernel32.LocalFree(ctypes.cast(text, ctypes.c_void_p))
     finally:
         kernel32.CloseHandle(token)
 
@@ -120,7 +164,6 @@ def make_private(path: Path) -> None:
 def is_private(path: Path) -> bool:
     """A file and its parent directory are private enough for a key or cache."""
     try:
-        path = Path(path)
         path = Path(path)
         info = path.stat()
         directory = stat.S_ISDIR(info.st_mode)

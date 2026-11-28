@@ -63,6 +63,15 @@ if ($env:TEST_ARCH) {
 if ($env:TEST_ARCH_WOW64 -and $env:TEST_ARCH_WOW64 -ne '__EMPTY__') {
     [Environment]::SetEnvironmentVariable('PROCESSOR_ARCHITEW6432', $env:TEST_ARCH_WOW64)
 }
+# Windows PowerShell can restore host tool locations at startup. Pin them
+# inside the child so discovery never reaches the CI runner.
+foreach ($Pair in @(
+    [pscustomobject]@{ Name = 'ProgramFiles'; Value = $env:TEST_PROGRAM_FILES },
+    [pscustomobject]@{ Name = 'ProgramFiles(x86)'; Value = $env:TEST_PROGRAM_FILES_X86 },
+    [pscustomobject]@{ Name = 'LOCALAPPDATA'; Value = $env:TEST_LOCALAPPDATA },
+    [pscustomobject]@{ Name = 'HOME'; Value = $env:TEST_HOME },
+    [pscustomobject]@{ Name = 'USERPROFILE'; Value = $env:TEST_HOME }
+)) { [Environment]::SetEnvironmentVariable($Pair.Name, $Pair.Value) }
 # The CI runner may have real Nmap/Subfinder installed and registered. Never
 # consult its registry; all tool discovery must stay inside the fake project.
 function Test-Path {
@@ -132,6 +141,10 @@ try {
             TEST_CONFIG=str(manifest), TEST_PROJECT=str(project), TEST_ACTION=action,
             TEST_INSTALLER=str(installer), TEST_ARCHIVE=str(archive),
             TEST_CALLS=str(project / "calls.jsonl"), TEST_PYTHON=sys.executable,
+            TEST_PROGRAM_FILES=str(project / "Program Files"),
+            TEST_PROGRAM_FILES_X86=str(project / "Program Files x86"),
+            TEST_LOCALAPPDATA=str(project / "Local App Data"),
+            TEST_HOME=str(project),
             LOCALAPPDATA=str(project / "Local App Data"), ProgramFiles=str(project / "Program Files"),
             SUBFINDER_PATH="", POWERSHELL_TELEMETRY_OPTOUT="1", POWERSHELL_UPDATECHECK="Off",
         )

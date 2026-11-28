@@ -124,6 +124,11 @@ def test_scan_exports_selected_format_without_changing_default_pdf(fmt, tmp_path
             assert "report/" in text(app.screen.query_one("#export-destination", Static))
             assert not list((tmp_path / "report").rglob(f"*.{fmt}"))
             await pilot.click(f"#export-{fmt}")
+            for _ in range(20):
+                if app.export_worker is not None:
+                    break
+                await pilot.pause(.05)
+            assert app.export_worker is not None
             await app.export_worker.wait()
             await pilot.pause()
             path = Path(app.result["report_exports"][fmt])
@@ -233,6 +238,11 @@ def test_export_failure_is_readable_and_can_be_retried(tmp_path, monkeypatch):
             await pilot.pause()
             await pilot.click("#export-report")
             await pilot.click("#export-docx")
+            for _ in range(20):
+                if app.export_worker is not None:
+                    break
+                await pilot.pause(.05)
+            assert app.export_worker is not None
             await app.export_worker.wait()
             await pilot.pause()
             assert "Could not export DOCX report: fake disk failure" in text(app.query_one("#result-log", Static))

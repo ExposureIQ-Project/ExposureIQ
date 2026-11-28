@@ -52,6 +52,10 @@ def test_top_left_gear_drawer_closes_with_escape_and_uniform_mode_tabs_save_loca
             await pilot.pause()
             assert "No scan summary" in plain(app.screen.query_one("#ai-settings-result", Static))
             await pilot.click("#ai-save")
+            for _ in range(20):
+                if not isinstance(app.screen, AISettings):
+                    break
+                await pilot.pause(.05)
             assert not isinstance(app.screen, AISettings)
             assert load_config().mode == "local" and not load_config().developer_mode
             assert is_private(config_path())
