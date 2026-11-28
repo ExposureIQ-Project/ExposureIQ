@@ -266,7 +266,17 @@ def test_deleted_source_is_an_export_error_not_a_crash(tmp_path):
             await pilot.pause()
             Path(app.result["saved_to"]).unlink()
             await pilot.click("#export-report")
-            await pilot.click("#export-html")
+            for _ in range(20):
+                if isinstance(app.screen, ExportDialog):
+                    break
+                await pilot.pause(.05)
+            assert isinstance(app.screen, ExportDialog)
+            app.screen.query_one("#export-html", Button).press()
+            for _ in range(20):
+                if app.export_worker is not None:
+                    break
+                await pilot.pause(.05)
+            assert app.export_worker is not None
             await app.export_worker.wait()
             await pilot.pause()
             assert "Scan file not found" in text(app.query_one("#result-log", Static))
