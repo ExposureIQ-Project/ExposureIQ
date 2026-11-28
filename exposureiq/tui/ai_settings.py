@@ -63,8 +63,13 @@ class SettingsDrawer(ModalScreen[bool]):
         self.query_one("#drawer-ai-key", Button).focus()
 
     def watch_slide(self, value: float):
-        if self.is_mounted:
-            self.query_one("#settings-drawer").styles.offset = Offset(round(value), 0)
+        if not self.is_mounted:
+            return
+        # A dismissal animation can tick after Textual has removed the drawer's
+        # children. Missing drawer means the screen is already closing, so stop
+        # instead of raising NoMatches from a reactive watcher.
+        for drawer in self.query("#settings-drawer"):
+            drawer.styles.offset = Offset(round(value), 0)
 
     @on(Button.Pressed, "#drawer-ai-key")
     def open_ai(self):

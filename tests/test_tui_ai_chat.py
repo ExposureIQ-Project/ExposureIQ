@@ -4,11 +4,12 @@ import threading
 
 import pytest
 from rich.text import Text
+from textual.css.query import NoMatches
 from textual.worker import WorkerCancelled
-from textual.widgets import Button, ContentSwitcher, Input, Select, Static, TabbedContent
+from textual.widgets import Button, ContentSwitcher, Input, Select, Static, TabbedContent, Tabs
 
 from exposureiq import cli, storage
-from exposureiq.ai.config import AIConfig, confirm_remote, save_config
+from exposureiq.ai.config import AIConfig, confirm_remote, load_config, save_config
 from exposureiq.ai.provider import FakeProvider, ProviderError
 from exposureiq.ai.service import AIService
 from exposureiq.tui.ai_panel import AICompleted, AIPanel, ChatMessage
@@ -26,22 +27,34 @@ def transcript(panel):
     return "\n".join(plain(message.heading) + "\n" + plain(message.body) for message in panel.query(ChatMessage))
 
 
+async def wait_until(pilot, predicate, *, attempts=40, delay=.05):
+    """Wait for an async Textual transition without hiding a failed assertion."""
+    for _ in range(attempts):
+        if predicate():
+            return True
+        await pilot.pause(delay)
+    return bool(predicate())
+
+
 async def open_ai_settings(pilot, app):
     """Open the sliding drawer only once it is on-screen, then wait for the modal."""
-    await pilot.click("#settings")
-    for _ in range(40):
-        if isinstance(app.screen, SettingsDrawer):
-            if app.screen.query_one("#drawer-ai-key", Button).region.x >= 0:
-                break
-        await pilot.pause(.05)
-    assert isinstance(app.screen, SettingsDrawer)
-    assert app.screen.query_one("#drawer-ai-key", Button).region.x >= 0
-    await pilot.click("#drawer-ai-key")
-    for _ in range(40):
-        if isinstance(app.screen, AISettings):
-            break
-        await pilot.pause(.05)
-    assert isinstance(app.screen, AISettings)
+    app.screen.query_one("#settings", Button).press()
+
+    def drawer_ready():
+        if not isinstance(app.screen, SettingsDrawer):
+            return False
+        try:
+            return app.screen.query_one("#drawer-ai-key", Button).region.x >= 0
+        except NoMatches:
+            return False
+
+    assert await wait_until(pilot, drawer_ready)
+    drawer = app.screen
+    assert drawer.query_one("#drawer-ai-key", Button).region.x >= 0
+    # Press the widget directly: a coordinate click can land on the old screen
+    # while the drawer animation is still settling on slower Windows runners.
+    drawer.query_one("#drawer-ai-key", Button).press()
+    assert await wait_until(pilot, lambda: isinstance(app.screen, AISettings))
 
 
 def test_chat_quick_prompt_refusal_and_log_are_headless_navigable(tmp_path, ai_scan_factory):
@@ -241,8 +254,12 @@ def test_saving_off_during_thinking_clears_chat_and_rejects_late_completion(tmp_
             old_generation = panel.generation
             assert await asyncio.to_thread(provider.entered.wait, 2)
             await open_ai_settings(pilot, app)
-            await pilot.click("#ai-mode-off")
-            await pilot.click("#ai-save")
+            app.screen.query_one("#ai-modes", Tabs).active = "ai-mode-off"
+            app.screen.query_one("#ai-save", Button).press()
+            # Wait until the saved preference has actually reset the panel,
+            # otherwise the provider can finish before the worker is cancelled.
+            assert await wait_until(pilot, lambda: load_config().mode == "off"
+                                    and panel.generation > old_generation)
             provider.release.set()
             with pytest.raises(WorkerCancelled):
                 await panel.chat_worker.wait()

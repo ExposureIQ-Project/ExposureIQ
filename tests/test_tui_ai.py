@@ -4,6 +4,7 @@ import threading
 
 import pytest
 from rich.text import Text
+from textual.css.query import NoMatches
 from textual.widgets import Button, ContentSwitcher, DataTable, Input, Select, Static, Switch, Tab, TabbedContent, Tabs
 
 from exposureiq import cli, storage
@@ -23,22 +24,34 @@ def plain(widget):
     return result.plain if isinstance(result, Text) else str(result)
 
 
+async def wait_until(pilot, predicate, *, attempts=40, delay=.05):
+    """Wait for an async Textual transition without hiding a failed assertion."""
+    for _ in range(attempts):
+        if predicate():
+            return True
+        await pilot.pause(delay)
+    return bool(predicate())
+
+
 async def open_ai_settings(pilot, app, settings="#settings"):
     """Open the sliding drawer only once it is on-screen, then wait for the modal."""
-    await pilot.click(settings)
-    for _ in range(40):
-        if isinstance(app.screen, SettingsDrawer):
-            if app.screen.query_one("#drawer-ai-key", Button).region.x >= 0:
-                break
-        await pilot.pause(.05)
-    assert isinstance(app.screen, SettingsDrawer)
-    assert app.screen.query_one("#drawer-ai-key", Button).region.x >= 0
-    await pilot.click("#drawer-ai-key")
-    for _ in range(40):
-        if isinstance(app.screen, AISettings):
-            break
-        await pilot.pause(.05)
-    assert isinstance(app.screen, AISettings)
+    app.screen.query_one(settings, Button).press()
+
+    def drawer_ready():
+        if not isinstance(app.screen, SettingsDrawer):
+            return False
+        try:
+            return app.screen.query_one("#drawer-ai-key", Button).region.x >= 0
+        except NoMatches:
+            return False
+
+    assert await wait_until(pilot, drawer_ready)
+    drawer = app.screen
+    assert drawer.query_one("#drawer-ai-key", Button).region.x >= 0
+    # Press the widget directly: a coordinate click can land on the old screen
+    # while the drawer animation is still settling on slower Windows runners.
+    drawer.query_one("#drawer-ai-key", Button).press()
+    assert await wait_until(pilot, lambda: isinstance(app.screen, AISettings))
 
 
 def test_top_left_gear_drawer_closes_with_escape_and_uniform_mode_tabs_save_local(monkeypatch):
@@ -49,12 +62,8 @@ def test_top_left_gear_drawer_closes_with_escape_and_uniform_mode_tabs_save_loca
             settings = app.query_one("#settings", Button)
             assert settings.region.x <= 2 and settings.region.y <= 1
             assert str(settings.label) == "⚙" and settings.tooltip == "Settings"
-            await pilot.click("#settings")
-            for _ in range(40):
-                if isinstance(app.screen, SettingsDrawer):
-                    break
-                await pilot.pause(.05)
-            assert isinstance(app.screen, SettingsDrawer)
+            app.query_one("#settings", Button).press()
+            assert await wait_until(pilot, lambda: isinstance(app.screen, SettingsDrawer))
             assert "off" in str(app.screen.query_one("#drawer-ai-key", Button).label)
             await pilot.press("escape")
             assert not isinstance(app.screen, SettingsDrawer)
@@ -62,19 +71,20 @@ def test_top_left_gear_drawer_closes_with_escape_and_uniform_mode_tabs_save_loca
             tabs = list(app.screen.query_one("#ai-modes", Tabs).query(Tab))
             assert {tab.id for tab in tabs} == {"ai-mode-off", "ai-mode-remote", "ai-mode-local"}
             assert max(tab.region.width for tab in tabs) - min(tab.region.width for tab in tabs) <= 1
-            await pilot.click("#ai-mode-local")
-            app.screen.query_one("#ai-model", Input).value = "offline-test"
-            await pilot.click("#ai-test")
-            await app.screen.connection_worker.wait()
+            settings_screen = app.screen
+            settings_screen.query_one("#ai-modes", Tabs).active = "ai-mode-local"
+            await pilot.pause()
+            assert settings_screen.mode == "local"
+            settings_screen.query_one("#ai-model", Input).value = "offline-test"
+            settings_screen.query_one("#ai-test", Button).press()
+            assert await wait_until(pilot, lambda: settings_screen.connection_worker is not None)
+            await settings_screen.connection_worker.wait()
             await pilot.pause()
             assert "No scan summary" in plain(app.screen.query_one("#ai-settings-result", Static))
-            await pilot.click("#ai-save")
-            for _ in range(20):
-                if not isinstance(app.screen, AISettings):
-                    break
-                await pilot.pause(.05)
-            assert not isinstance(app.screen, AISettings)
-            assert load_config().mode == "local" and not load_config().developer_mode
+            app.screen.query_one("#ai-save", Button).press()
+            assert await wait_until(pilot, lambda: not isinstance(app.screen, AISettings)
+                                    and load_config().mode == "local")
+            assert not load_config().developer_mode
             assert is_private(config_path())
     asyncio.run(exercise())
 
@@ -149,10 +159,10 @@ def test_off_hides_active_scan_and_domain_ai_and_blocks_programmatic_chat(tmp_pa
             domain.query_one("#domain-tabs", TabbedContent).active = "domain-ai-tab"
             await pilot.pause()
             await open_ai_settings(pilot, app, "#domain-settings")
-            await pilot.click("#ai-mode-off")
-            await pilot.click("#ai-save")
-            await pilot.pause()
-            assert not domain.query_one("#domain-tabs", TabbedContent).get_tab("domain-ai-tab").display
+            app.screen.query_one("#ai-modes", Tabs).active = "ai-mode-off"
+            app.screen.query_one("#ai-save", Button).press()
+            assert await wait_until(pilot, lambda: load_config().mode == "off"
+                                    and not domain.query_one("#domain-tabs", TabbedContent).get_tab("domain-ai-tab").display)
             assert domain.query_one("#domain-tabs", TabbedContent).active == "domain-scans-tab"
             assert not domain.query_one("#domain-ai-chat").display
             assert not base.query_one("#results", TabbedContent).get_tab("ai-tab").display
@@ -211,13 +221,12 @@ def test_remote_settings_require_host_named_confirmation_and_mask_key(monkeypatc
             assert copied == []
             svg = app.export_screenshot(title="Masked fake key")
             assert fake_key not in svg
-            await pilot.click("#ai-save")
-            assert isinstance(app.screen, RemoteConsent)
+            app.screen.query_one("#ai-save", Button).press()
+            assert await wait_until(pilot, lambda: isinstance(app.screen, RemoteConsent))
             assert "ai.example.com" in plain(app.screen.query_one("#consent-host", Static))
             assert not config_path().exists()
-            await pilot.click("#consent-confirm")
-            await pilot.pause()
-            assert load_config().ready
+            app.screen.query_one("#consent-confirm", Button).press()
+            assert await wait_until(pilot, lambda: load_config().ready)
             assert fake_key not in json.dumps(app.ai_service.audit)
     asyncio.run(exercise())
 
