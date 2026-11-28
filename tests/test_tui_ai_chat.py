@@ -26,6 +26,24 @@ def transcript(panel):
     return "\n".join(plain(message.heading) + "\n" + plain(message.body) for message in panel.query(ChatMessage))
 
 
+async def open_ai_settings(pilot, app):
+    """Open the sliding drawer only once it is on-screen, then wait for the modal."""
+    await pilot.click("#settings")
+    for _ in range(40):
+        if isinstance(app.screen, SettingsDrawer):
+            if app.screen.query_one("#drawer-ai-key", Button).region.x >= 0:
+                break
+        await pilot.pause(.05)
+    assert isinstance(app.screen, SettingsDrawer)
+    assert app.screen.query_one("#drawer-ai-key", Button).region.x >= 0
+    await pilot.click("#drawer-ai-key")
+    for _ in range(40):
+        if isinstance(app.screen, AISettings):
+            break
+        await pilot.pause(.05)
+    assert isinstance(app.screen, AISettings)
+
+
 def test_chat_quick_prompt_refusal_and_log_are_headless_navigable(tmp_path, ai_scan_factory):
     path = tmp_path / "results" / "one.json"
     storage.save_scan(ai_scan_factory(), str(path))
@@ -222,18 +240,7 @@ def test_saving_off_during_thinking_clears_chat_and_rejects_late_completion(tmp_
             panel.start_chat("Explain this scan")
             old_generation = panel.generation
             assert await asyncio.to_thread(provider.entered.wait, 2)
-            await pilot.click("#settings")
-            # The drawer slides in over 0.18s; wait for the layout to settle
-            # before clicking, because a pilot click must land on-screen.
-            for _ in range(40):
-                if isinstance(app.screen, SettingsDrawer):
-                    if app.screen.query_one("#drawer-ai-key", Button).region.x >= 0:
-                        break
-                await pilot.pause(.05)
-            assert isinstance(app.screen, SettingsDrawer)
-            assert app.screen.query_one("#drawer-ai-key", Button).region.x >= 0
-            await pilot.click("#drawer-ai-key")
-            assert isinstance(app.screen, AISettings)
+            await open_ai_settings(pilot, app)
             await pilot.click("#ai-mode-off")
             await pilot.click("#ai-save")
             provider.release.set()

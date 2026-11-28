@@ -23,6 +23,24 @@ def plain(widget):
     return result.plain if isinstance(result, Text) else str(result)
 
 
+async def open_ai_settings(pilot, app, settings="#settings"):
+    """Open the sliding drawer only once it is on-screen, then wait for the modal."""
+    await pilot.click(settings)
+    for _ in range(40):
+        if isinstance(app.screen, SettingsDrawer):
+            if app.screen.query_one("#drawer-ai-key", Button).region.x >= 0:
+                break
+        await pilot.pause(.05)
+    assert isinstance(app.screen, SettingsDrawer)
+    assert app.screen.query_one("#drawer-ai-key", Button).region.x >= 0
+    await pilot.click("#drawer-ai-key")
+    for _ in range(40):
+        if isinstance(app.screen, AISettings):
+            break
+        await pilot.pause(.05)
+    assert isinstance(app.screen, AISettings)
+
+
 def test_top_left_gear_drawer_closes_with_escape_and_uniform_mode_tabs_save_local(monkeypatch):
     monkeypatch.setattr("exposureiq.ai.service.make_provider", lambda config: FakeProvider())
     async def exercise():
@@ -32,16 +50,15 @@ def test_top_left_gear_drawer_closes_with_escape_and_uniform_mode_tabs_save_loca
             assert settings.region.x <= 2 and settings.region.y <= 1
             assert str(settings.label) == "⚙" and settings.tooltip == "Settings"
             await pilot.click("#settings")
-            await pilot.pause(.2)
+            for _ in range(40):
+                if isinstance(app.screen, SettingsDrawer):
+                    break
+                await pilot.pause(.05)
             assert isinstance(app.screen, SettingsDrawer)
             assert "off" in str(app.screen.query_one("#drawer-ai-key", Button).label)
             await pilot.press("escape")
             assert not isinstance(app.screen, SettingsDrawer)
-            await pilot.click("#settings")
-            await pilot.pause(.2)
-            await pilot.click("#drawer-ai-key")
-            await pilot.pause()
-            assert isinstance(app.screen, AISettings)
+            await open_ai_settings(pilot, app)
             tabs = list(app.screen.query_one("#ai-modes", Tabs).query(Tab))
             assert {tab.id for tab in tabs} == {"ai-mode-off", "ai-mode-remote", "ai-mode-local"}
             assert max(tab.region.width for tab in tabs) - min(tab.region.width for tab in tabs) <= 1
@@ -131,10 +148,7 @@ def test_off_hides_active_scan_and_domain_ai_and_blocks_programmatic_chat(tmp_pa
             assert isinstance(domain, DomainScreen)
             domain.query_one("#domain-tabs", TabbedContent).active = "domain-ai-tab"
             await pilot.pause()
-            await pilot.click("#domain-settings")
-            await pilot.pause(.2)
-            await pilot.click("#drawer-ai-key")
-            await pilot.pause()
+            await open_ai_settings(pilot, app, "#domain-settings")
             await pilot.click("#ai-mode-off")
             await pilot.click("#ai-save")
             await pilot.pause()
