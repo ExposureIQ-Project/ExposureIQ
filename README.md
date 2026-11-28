@@ -4,13 +4,35 @@
 
 **Discover your attack surface. Track what changes. Turn findings into reports.**
 
-An open-source attack surface management (ASM) tool written in Python: a
-deterministic scanner, scan-to-scan diffing, and built-in HTML/PDF/DOCX reporting
-engine. An optional, advisory-only AI layer is planned; it will only draft text
-from structured findings and will never scan or act.
+[![Tests](https://github.com/ExposureIQ-Project/ExposureIQ/actions/workflows/tests.yml/badge.svg)](https://github.com/ExposureIQ-Project/ExposureIQ/actions/workflows/tests.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Status:** active development. Stages 1–4 (discovery, checks, diffing, reports)
-are implemented. Python 3.10+, MIT license.
+An open-source attack surface management (ASM) tool written in Python: a
+deterministic scanner, scan-to-scan diffing, built-in HTML/PDF/DOCX reporting,
+and an optional advisory-only AI helper. The AI helper reads structured saved
+findings and drafts text; it never scans, chooses targets, or acts.
+
+**Status:** active development. Stages 1–5 (discovery, checks, diffing, reports,
+and optional AI) are implemented. Python 3.10+, MIT license.
+
+---
+
+## Screenshots
+
+These previews come from the built-in synthetic ten-scan story
+(`exposureiq scan example.com --demos --plain`). They show fake example.com data;
+no live scan, real hostname, or API key appears in them.
+
+| Terminal UI | Terminal UI | Terminal UI |
+| --- | --- | --- |
+| [![Summary](assets/screenshots/tui-summary.png)](assets/screenshots/tui-summary.png) | [![Findings](assets/screenshots/tui-findings.png)](assets/screenshots/tui-findings.png) | [![AI chat](assets/screenshots/tui-ai-chat.png)](assets/screenshots/tui-ai-chat.png) |
+| Saved-scan summary | Findings table | Local saved-data chat |
+
+| HTML report | HTML report | PDF report |
+| --- | --- | --- |
+| [![Domain dashboard](assets/screenshots/html-domain-dashboard.png)](assets/screenshots/html-domain-dashboard.png) | [![Scan detail](assets/screenshots/html-scan-detail.png)](assets/screenshots/html-scan-detail.png) | [![PDF page](assets/screenshots/pdf-report-page.png)](assets/screenshots/pdf-report-page.png) |
+| Domain dashboard | Scan detail and changes | Generated report page |
 
 ---
 
@@ -30,10 +52,11 @@ ExposureIQ is built around three ideas:
 
 - **The scanner is deterministic.** Same input, same behaviour. No AI is involved
   in discovery, probing, or severity decisions.
-- **AI is optional and advisory.** The planned AI layer only reads structured
+- **AI is optional and advisory.** The AI layer only reads structured saved
   findings and writes draft text. It never chooses targets, runs tools, or acts.
-- **Local-first.** The AI layer is designed for local models (via Ollama), so
-  scan data does not have to leave the machine.
+- **Local-first.** The AI layer works with local models (via Ollama), so scan
+  data does not have to leave the machine. Remote providers are opt-in and require
+  confirmation naming the configured host.
 - **One shared schema.** Every stage reads and writes the same versioned JSON
   format, so parts can be extended independently.
 - **Humans stay in the loop.** Findings and report text are evidence for review,
@@ -462,7 +485,9 @@ python -m pytest -q
 ```
 
 The tests use saved sample responses and fakes. They do not need the internet,
-Nmap, Subfinder, or any unmerged module.
+Nmap, Subfinder, or any unmerged module. The local suite was verified with
+`uv run --extra dev python -m pytest -q`: **1873 passed, 66 skipped, 4 subtests
+passed**.
 
 ### Git workflow
 
@@ -474,6 +499,17 @@ Nmap, Subfinder, or any unmerged module.
 
 ---
 
+## Team
+
+ExposureIQ is a student project built by these GitHub contributors:
+
+- [@SaifDemos](https://github.com/SaifDemos)
+- [@hassanmohameed797](https://github.com/hassanmohameed797)
+- [@V0id666](https://github.com/V0id666)
+- [@Maro7420](https://github.com/Maro7420)
+
+Contributions and reviews from everyone are welcome.
+
 ## Contributing
 
 Contributions are welcome, from code to docs to bug reports and ideas.
@@ -484,7 +520,8 @@ Contributions are welcome, from code to docs to bug reports and ideas.
 3. Make the change, add tests where it makes sense, and open a pull request.
 
 **Security issues:** please do not open a public issue for vulnerabilities in
-ExposureIQ itself. Contact the maintainers privately.
+ExposureIQ itself. Contact the maintainers privately via
+[TODO: add a private security contact or GitHub private vulnerability reporting link].
 
 ---
 
