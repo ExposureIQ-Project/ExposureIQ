@@ -12,7 +12,7 @@ from exposureiq.ai.config import AIConfig, confirm_remote, save_config
 from exposureiq.ai.provider import FakeProvider, ProviderError
 from exposureiq.ai.service import AIService
 from exposureiq.tui.ai_panel import AICompleted, AIPanel, ChatMessage
-from exposureiq.tui.ai_settings import AISettings
+from exposureiq.tui.ai_settings import AISettings, SettingsDrawer
 from exposureiq.tui.app import ExposureIQApp
 from exposureiq.tui.domain_browser import DomainScreen
 
@@ -223,7 +223,15 @@ def test_saving_off_during_thinking_clears_chat_and_rejects_late_completion(tmp_
             old_generation = panel.generation
             assert await asyncio.to_thread(provider.entered.wait, 2)
             await pilot.click("#settings")
-            await pilot.pause(.2)
+            # The drawer slides in over 0.18s; wait for the layout to settle
+            # before clicking, because a pilot click must land on-screen.
+            for _ in range(40):
+                if isinstance(app.screen, SettingsDrawer):
+                    if app.screen.query_one("#drawer-ai-key", Button).region.x >= 0:
+                        break
+                await pilot.pause(.05)
+            assert isinstance(app.screen, SettingsDrawer)
+            assert app.screen.query_one("#drawer-ai-key", Button).region.x >= 0
             await pilot.click("#drawer-ai-key")
             assert isinstance(app.screen, AISettings)
             await pilot.click("#ai-mode-off")
@@ -238,7 +246,12 @@ def test_saving_off_during_thinking_clears_chat_and_rejects_late_completion(tmp_
             panel.on_ai_completed(AICompleted(late, old_generation, question="Explain this scan"))
             assert panel.generation > old_generation and not panel.running
             assert not panel.chat_turns and panel.last_result is None and not panel.exchanges
-            assert not base.query_one("#results", TabbedContent).get_tab("ai-tab").display
+            tabs = base.query_one("#results", TabbedContent)
+            for _ in range(20):
+                if not tabs.get_tab("ai-tab").display:
+                    break
+                await pilot.pause(.05)
+            assert not tabs.get_tab("ai-tab").display
             assert base.query_one("#results", TabbedContent).active == "summary-tab"
             assert not panel.display and "Thinking" not in plain(panel.query_one("#ai-progress", Static))
     asyncio.run(exercise())

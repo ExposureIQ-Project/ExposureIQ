@@ -150,7 +150,7 @@ def test_scan_exports_selected_format_without_changing_default_pdf(fmt, tmp_path
             assert pdf.read_bytes() == pdf_bytes
             assert Path(app.result["report_to"]) == pdf
             assert f"Report {fmt.upper()}" in text(app.query_one("#report-exports", Static))
-            assert str(path) in text(app.query_one("#result-log", Static))
+            assert path.as_posix() in text(app.query_one("#result-log", Static))
             assert not app._exporting
             assert not app.query_one("#export-report", Button).disabled
             await pilot.press("q")
