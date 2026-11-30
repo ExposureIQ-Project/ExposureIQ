@@ -332,8 +332,9 @@ def test_chat_echoes_sent_message_shows_ascii_thinking_and_a_clean_verified_foot
             assert await asyncio.to_thread(provider.entered.wait, 2)
             panel = app.query_one("#scan-ai", AIPanel)
             before = panel.frame
-            await pilot.pause(.15)
-            assert panel.frame != before
+            # A slow runner can process several queued timer ticks at once;
+            # wait for a visible change instead of assuming one 0.15s pause.
+            assert await wait_until(pilot, lambda: panel.frame != before)
             progress = plain(app.query_one("#ai-progress", Static))
             assert "Thinking" in progress and "Phrasing your answer" in progress and progress.startswith("[")
             user, reply = panel.exchanges[-1]

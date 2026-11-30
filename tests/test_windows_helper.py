@@ -285,7 +285,7 @@ def test_batch_wrapper_anchors_script_path_and_forwards_arguments():
 def test_batch_help_from_another_directory(tmp_path):
     result = subprocess.run(
         f'cmd.exe /d /s /c ""{ROOT / "run.bat"}" help"',
-        cwd=tmp_path, capture_output=True, text=True, timeout=30,
+        cwd=tmp_path, capture_output=True, text=True, timeout=90,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "ExposureIQ Windows helper" in result.stdout
