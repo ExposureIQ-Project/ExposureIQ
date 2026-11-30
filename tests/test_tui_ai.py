@@ -106,8 +106,9 @@ def test_top_left_gear_drawer_closes_with_escape_and_uniform_mode_tabs_save_loca
             settings = app.query_one("#settings", Button)
             assert settings.region.x <= 2 and settings.region.y <= 1
             assert str(settings.label) == "⚙" and settings.tooltip == "Settings"
-            app.query_one("#settings", Button).press()
-            assert await wait_until(pilot, lambda: isinstance(app.screen, SettingsDrawer))
+            app.settings_button()
+            assert await wait_until(pilot, lambda: isinstance(app.screen, SettingsDrawer)
+                                    and bool(app.screen.query("#drawer-ai-key")))
             assert "off" in str(app.screen.query_one("#drawer-ai-key", Button).label)
             await pilot.press("escape")
             assert not isinstance(app.screen, SettingsDrawer)

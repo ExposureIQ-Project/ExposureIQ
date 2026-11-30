@@ -421,7 +421,7 @@ def test_try_again_button_keeps_saved_finding_and_replaces_failure_with_live_bad
             assert reply.retry_button.display and "Built-in answer" in plain(reply.heading)
             assert "Offline mode" not in plain(reply.status)
             provider.unavailable = False
-            reply.retry_button.press()
+            reply.retry(Button.Pressed(reply.retry_button))
             await pilot.pause()
             await panel.chat_worker.wait()
             await pilot.pause()

@@ -271,7 +271,7 @@ def test_deleted_source_is_an_export_error_not_a_crash(tmp_path):
                     break
                 await pilot.pause(.05)
             assert isinstance(app.screen, ExportDialog)
-            app.screen.query_one("#export-html", Button).press()
+            app.screen.html_button()
             for _ in range(20):
                 if app.export_worker is not None:
                     break
