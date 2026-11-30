@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "pytest-timeout>=2.3"]
 
 [project.scripts]
 exposureiq = "exposureiq.cli:main"
@@ -32,3 +32,6 @@ include = ["exposureiq*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+# A slow runner must not turn one stuck Textual test into a six-hour CI job.
+timeout = 120
+timeout_method = "thread"
