@@ -53,6 +53,29 @@ async def open_ai_settings(pilot, app, settings="#settings"):
     drawer.query_one("#drawer-ai-key", Button).press()
     assert await wait_until(pilot, lambda: isinstance(app.screen, AISettings))
 
+    def settings_ready():
+        if not isinstance(app.screen, AISettings):
+            return False
+        try:
+            modes = app.screen.query_one("#ai-modes", Tabs)
+        except NoMatches:
+            return False
+        return len(list(modes.query(Tab))) == 3 and all(select.query("#label") for select in app.screen.query(Select))
+
+    assert await wait_until(pilot, settings_ready)
+
+
+async def choose_ai_mode(pilot, settings, mode):
+    """Select a mode and wait for Textual to deliver the TabActivated message."""
+    settings.query_one("#ai-modes", Tabs).active = f"ai-mode-{mode}"
+    assert await wait_until(pilot, lambda: settings.mode == mode
+                            and settings.query_one("#ai-modes", Tabs).active == f"ai-mode-{mode}")
+
+
+async def wait_for_select_labels(pilot, screen):
+    """Let Textual finish mounting SelectCurrent labels before a screen exits."""
+    assert await wait_until(pilot, lambda: all(select.query("#label") for select in screen.query(Select)))
+
 
 def test_top_left_gear_drawer_closes_with_escape_and_uniform_mode_tabs_save_local(monkeypatch):
     monkeypatch.setattr("exposureiq.ai.service.make_provider", lambda config: FakeProvider())
@@ -72,8 +95,7 @@ def test_top_left_gear_drawer_closes_with_escape_and_uniform_mode_tabs_save_loca
             assert {tab.id for tab in tabs} == {"ai-mode-off", "ai-mode-remote", "ai-mode-local"}
             assert max(tab.region.width for tab in tabs) - min(tab.region.width for tab in tabs) <= 1
             settings_screen = app.screen
-            settings_screen.query_one("#ai-modes", Tabs).active = "ai-mode-local"
-            await pilot.pause()
+            await choose_ai_mode(pilot, settings_screen, "local")
             assert settings_screen.mode == "local"
             settings_screen.query_one("#ai-model", Input).value = "offline-test"
             settings_screen.query_one("#ai-test", Button).press()
@@ -159,8 +181,9 @@ def test_off_hides_active_scan_and_domain_ai_and_blocks_programmatic_chat(tmp_pa
             domain.query_one("#domain-tabs", TabbedContent).active = "domain-ai-tab"
             await pilot.pause()
             await open_ai_settings(pilot, app, "#domain-settings")
-            app.screen.query_one("#ai-modes", Tabs).active = "ai-mode-off"
-            app.screen.query_one("#ai-save", Button).press()
+            settings_screen = app.screen
+            await choose_ai_mode(pilot, settings_screen, "off")
+            settings_screen.query_one("#ai-save", Button).press()
             assert await wait_until(pilot, lambda: load_config().mode == "off"
                                     and not domain.query_one("#domain-tabs", TabbedContent).get_tab("domain-ai-tab").display)
             assert domain.query_one("#domain-tabs", TabbedContent).active == "domain-scans-tab"
@@ -253,6 +276,7 @@ def test_domain_browser_enter_domain_enter_scan_and_back(tmp_path, ai_scan_facto
             assert app.worker is None
             await pilot.click("#back")
             assert isinstance(app.screen, DomainScreen)
+            await wait_for_select_labels(pilot, app.screen)
     asyncio.run(exercise())
 
 

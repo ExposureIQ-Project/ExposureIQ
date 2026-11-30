@@ -6,7 +6,7 @@ import pytest
 from rich.text import Text
 from textual.css.query import NoMatches
 from textual.worker import WorkerCancelled
-from textual.widgets import Button, ContentSwitcher, Input, Select, Static, TabbedContent, Tabs
+from textual.widgets import Button, ContentSwitcher, Input, Select, Static, Tab, TabbedContent, Tabs
 
 from exposureiq import cli, storage
 from exposureiq.ai.config import AIConfig, confirm_remote, load_config, save_config
@@ -55,6 +55,24 @@ async def open_ai_settings(pilot, app):
     # while the drawer animation is still settling on slower Windows runners.
     drawer.query_one("#drawer-ai-key", Button).press()
     assert await wait_until(pilot, lambda: isinstance(app.screen, AISettings))
+
+    def settings_ready():
+        if not isinstance(app.screen, AISettings):
+            return False
+        try:
+            modes = app.screen.query_one("#ai-modes", Tabs)
+        except NoMatches:
+            return False
+        return len(list(modes.query(Tab))) == 3 and all(select.query("#label") for select in app.screen.query(Select))
+
+    assert await wait_until(pilot, settings_ready)
+
+
+async def choose_ai_mode(pilot, settings, mode):
+    """Select a mode and wait for Textual to deliver the TabActivated message."""
+    settings.query_one("#ai-modes", Tabs).active = f"ai-mode-{mode}"
+    assert await wait_until(pilot, lambda: settings.mode == mode
+                            and settings.query_one("#ai-modes", Tabs).active == f"ai-mode-{mode}")
 
 
 def test_chat_quick_prompt_refusal_and_log_are_headless_navigable(tmp_path, ai_scan_factory):
@@ -254,8 +272,9 @@ def test_saving_off_during_thinking_clears_chat_and_rejects_late_completion(tmp_
             old_generation = panel.generation
             assert await asyncio.to_thread(provider.entered.wait, 2)
             await open_ai_settings(pilot, app)
-            app.screen.query_one("#ai-modes", Tabs).active = "ai-mode-off"
-            app.screen.query_one("#ai-save", Button).press()
+            settings_screen = app.screen
+            await choose_ai_mode(pilot, settings_screen, "off")
+            settings_screen.query_one("#ai-save", Button).press()
             # Wait until the saved preference has actually reset the panel,
             # otherwise the provider can finish before the worker is cancelled.
             assert await wait_until(pilot, lambda: load_config().mode == "off"
