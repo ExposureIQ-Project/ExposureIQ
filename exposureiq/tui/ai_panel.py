@@ -240,12 +240,24 @@ class AIPanel(Vertical):
             user.remove()
             reply.remove()
         self.exchanges = []
-        self.query_one(f"#{self.prefix}-chat-intro").display = True
-        self.query_one(f"#{self.prefix}-chat-input", Input).value = ""
-        self.query_one(f"#{self.prefix}-chat-verified", Static).update("")
-        self.query_one(f"#{self.prefix}-progress", Static).update("No question sent yet.")
-        self.query_one(f"#{self.prefix}-views", ContentSwitcher).current = f"{self.prefix}-chat-view"
-        self.query_one(f"#{self.prefix}-log-toggle", Button).label = "AI logs"
+        intro = self._first(f"#{self.prefix}-chat-intro")
+        if intro is not None:
+            intro.display = True
+        chat_input = self._first(f"#{self.prefix}-chat-input")
+        if chat_input is not None:
+            chat_input.value = ""
+        verified = self._first(f"#{self.prefix}-chat-verified")
+        if verified is not None:
+            verified.update("")
+        progress = self._first(f"#{self.prefix}-progress")
+        if progress is not None:
+            progress.update("No question sent yet.")
+        views = self._first(f"#{self.prefix}-views")
+        if views is not None:
+            views.current = f"{self.prefix}-chat-view"
+        toggle = self._first(f"#{self.prefix}-log-toggle")
+        if toggle is not None:
+            toggle.label = "AI logs"
 
     def set_data(self, data: dict, *, scan=None, scans=None):
         self.data = copy.deepcopy(data)
@@ -258,7 +270,9 @@ class AIPanel(Vertical):
             warnings.append("Fake demonstration data — no real probes were sent.")
         if hostile_seen(data) or data.get("hostile_text_seen"):
             warnings.append("Some saved text looks like instructions. I treat it as data, never something to obey.")
-        self.query_one(f"#{self.prefix}-warning", Static).update("\n".join(warnings))
+        warning = self._first(f"#{self.prefix}-warning")
+        if warning is not None:
+            warning.update("\n".join(warnings))
 
     def _animate_thinking(self):
         if self.running:
