@@ -90,6 +90,13 @@ def _resolve_format(output: str | None, requested: str | None) -> str:
     return "both"
 
 
+def _display_path(path: Path | None) -> str | None:
+    """Relative output paths use forward slashes in reports and test output."""
+    if path is None:
+        return None
+    return path.as_posix() if not path.is_absolute() else str(path)
+
+
 def _output_paths(output: str | None, fmt: str, target: str, scan_id: str) -> dict[str, Path]:
     stem = _safe_name(f"{target}_{scan_id}")
     path = Path(output) if output else DEFAULT_REPORT_DIR
@@ -143,7 +150,10 @@ def generate_report(source: str, *, output: str | None = None, format: str | Non
         page, warnings = check_export_size(render_domain_html(domain))
         html_bytes = len(page.encode("utf-8"))
         html_path.parent.mkdir(parents=True, exist_ok=True)
-        html_path.write_text(page, encoding="utf-8")
+        # One deterministic byte stream on every platform: text-mode CRLF
+        # translation on Windows would break size checks and saved hashes.
+        with html_path.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(page)
     if pdf_path is not None:
         pdf_path.parent.mkdir(parents=True, exist_ok=True)
         pdf_path.write_bytes(render_pdf(report))
@@ -162,9 +172,9 @@ def generate_report(source: str, *, output: str | None = None, format: str | Non
 
     return {
         "report": report,
-        "html": str(html_path) if html_path is not None else None,
-        "pdf": str(pdf_path) if pdf_path is not None else None,
-        "docx": str(docx_path) if docx_path is not None else None,
+        "html": _display_path(html_path),
+        "pdf": _display_path(pdf_path),
+        "docx": _display_path(docx_path),
         "source": str(source_path) if source_path is not None else None,
         "diff": diff,
         "domain": domain,

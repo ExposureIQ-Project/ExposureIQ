@@ -1,12 +1,24 @@
 import json
+import os
+import subprocess
 from dataclasses import replace
 
 import pytest
 
 from exposureiq.ai.config import (AIConfig, ConfigError, confirm_remote, consent_message, config_path,
                                   load_config, mask_key, public_config, save_config, validate_config)
+from exposureiq.private_files import is_private
 
 FAKE_KEY = "FAKE-UNIT-TEST-NOT-A-REAL-KEY-1234"
+
+
+def make_insecure(path):
+    """Grant broad read access in a way each OS actually understands."""
+    if os.name == "nt":
+        subprocess.run(["icacls", str(path), "/grant", "*S-1-1-0:(R)"],
+                       check=True, capture_output=True, text=True, timeout=30)
+    else:
+        path.chmod(0o644)
 
 
 def remote():
@@ -17,8 +29,8 @@ def test_permissions_masking_environment_override_and_repr(monkeypatch):
     config = confirm_remote(remote(), accepted=True)
     save_config(config)
     path = config_path()
-    assert path.stat().st_mode & 0o777 == 0o600
-    assert path.parent.stat().st_mode & 0o777 == 0o700
+    assert is_private(path)
+    assert is_private(path.parent)
     assert FAKE_KEY not in repr(config)
     assert FAKE_KEY not in json.dumps(public_config(config))
     assert public_config(config)["key_mask"].endswith("1234")
@@ -66,15 +78,18 @@ def test_local_mode_is_loopback_only_and_has_no_key(monkeypatch):
 
 
 def test_bad_json_and_insecure_config_never_echo_a_key():
+    from exposureiq.private_files import make_private
+
     path = config_path()
     path.parent.mkdir(parents=True)
+    make_private(path.parent)
     path.write_text("invalid " + FAKE_KEY, encoding="utf-8")
-    path.chmod(0o600)
+    make_private(path)
     with pytest.raises(ConfigError) as error:
         load_config()
     assert FAKE_KEY not in str(error.value)
     save_config(AIConfig(mode="demo"))
-    path.chmod(0o644)
+    make_insecure(path)
     with pytest.raises(ConfigError):
         load_config()
 
@@ -112,11 +127,14 @@ def test_developer_preference_defaults_off_is_private_and_does_not_enable_ai():
 
 
 def test_old_demo_preferences_migrate_to_off_without_rewriting_or_network():
+    from exposureiq.private_files import make_private
+
     path = config_path()
     path.parent.mkdir(parents=True)
+    make_private(path.parent)
     original = '{"mode":"demo","api_key":"FAKE-LEGACY-ONLY"}\n'
     path.write_text(original, encoding="utf-8")
-    path.chmod(0o600)
+    make_private(path)
     loaded = load_config()
     assert loaded.mode == "off" and not loaded.key and not loaded.ready
     assert not loaded.developer_mode and path.read_text(encoding="utf-8") == original
@@ -124,8 +142,11 @@ def test_old_demo_preferences_migrate_to_off_without_rewriting_or_network():
 
 
 def test_private_settings_without_new_developer_field_still_load():
+    from exposureiq.private_files import make_private
+
     path = config_path()
     path.parent.mkdir(parents=True)
+    make_private(path.parent)
     path.write_text('{"mode":"off"}', encoding="utf-8")
-    path.chmod(0o600)
+    make_private(path)
     assert load_config() == AIConfig()

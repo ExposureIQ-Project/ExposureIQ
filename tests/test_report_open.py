@@ -7,6 +7,7 @@ import json
 import socket
 import subprocess
 import threading
+import time
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -176,6 +177,12 @@ def test_folder_switch_retains_the_running_request_lock(saved_root, tmp_path, ai
         finally:
             fake.release.set()
             worker.join(timeout=5)
+        # The client can read the response before the handler's finally block
+        # releases the shared lock; give that cleanup a bounded moment.
+        for _ in range(40):
+            if not server.state.ai_lock.locked():
+                break
+            time.sleep(.05)
         assert replies[0][0] == 200 and not server.state.ai_lock.locked() and not worker.is_alive()
     finally:
         session.stop()

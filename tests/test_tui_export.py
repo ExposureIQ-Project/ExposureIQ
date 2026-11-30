@@ -124,6 +124,11 @@ def test_scan_exports_selected_format_without_changing_default_pdf(fmt, tmp_path
             assert "report/" in text(app.screen.query_one("#export-destination", Static))
             assert not list((tmp_path / "report").rglob(f"*.{fmt}"))
             await pilot.click(f"#export-{fmt}")
+            for _ in range(20):
+                if app.export_worker is not None:
+                    break
+                await pilot.pause(.05)
+            assert app.export_worker is not None
             await app.export_worker.wait()
             await pilot.pause()
             path = Path(app.result["report_exports"][fmt])
@@ -143,9 +148,9 @@ def test_scan_exports_selected_format_without_changing_default_pdf(fmt, tmp_path
             assert calls[0][2] != ui_thread
             assert source.read_bytes() == scan_bytes
             assert pdf.read_bytes() == pdf_bytes
-            assert app.result["report_to"] == str(pdf)
+            assert Path(app.result["report_to"]) == pdf
             assert f"Report {fmt.upper()}" in text(app.query_one("#report-exports", Static))
-            assert str(path) in text(app.query_one("#result-log", Static))
+            assert path.as_posix() in text(app.query_one("#result-log", Static))
             assert not app._exporting
             assert not app.query_one("#export-report", Button).disabled
             await pilot.press("q")
@@ -205,7 +210,13 @@ def test_no_report_flag_still_allows_manual_export(tmp_path):
             await pilot.pause()
             assert not (tmp_path / "report").exists()
             await pilot.click("#export-report")
+            await pilot.pause(.2)
             await pilot.click("#export-html")
+            for _ in range(20):
+                if app.export_worker is not None:
+                    break
+                await pilot.pause(.05)
+            assert app.export_worker is not None
             await app.export_worker.wait()
             await pilot.pause()
             assert Path(app.result["report_exports"]["html"]).is_file()
@@ -226,7 +237,14 @@ def test_export_failure_is_readable_and_can_be_retried(tmp_path, monkeypatch):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.pause()
             await pilot.click("#export-report")
+            await pilot.pause()
+            assert isinstance(app.screen, ExportDialog)
             await pilot.click("#export-docx")
+            for _ in range(20):
+                if app.export_worker is not None:
+                    break
+                await pilot.pause(.05)
+            assert app.export_worker is not None
             await app.export_worker.wait()
             await pilot.pause()
             assert "Could not export DOCX report: fake disk failure" in text(app.query_one("#result-log", Static))
@@ -248,7 +266,17 @@ def test_deleted_source_is_an_export_error_not_a_crash(tmp_path):
             await pilot.pause()
             Path(app.result["saved_to"]).unlink()
             await pilot.click("#export-report")
-            await pilot.click("#export-html")
+            for _ in range(20):
+                if isinstance(app.screen, ExportDialog):
+                    break
+                await pilot.pause(.05)
+            assert isinstance(app.screen, ExportDialog)
+            app.screen.html_button()
+            for _ in range(20):
+                if app.export_worker is not None:
+                    break
+                await pilot.pause(.05)
+            assert app.export_worker is not None
             await app.export_worker.wait()
             await pilot.pause()
             assert "Scan file not found" in text(app.query_one("#result-log", Static))

@@ -14,6 +14,44 @@ function Get-WindowsArchitecture {
     if (-not $Architecture) {
         $Architecture = $env:PROCESSOR_ARCHITECTURE
     }
+    # Some hosts (including test harnesses) start PowerShell with no processor
+    # environment variables. Ask the runtime before giving up. Works in both
+    # Windows PowerShell 5.1 (.NET Framework) and PowerShell 7 (.NET Core).
+    if (-not $Architecture) {
+        try {
+            $RuntimeArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+            switch ($RuntimeArchitecture) {
+                'X64' { $Architecture = 'AMD64' }
+                'Arm64' { $Architecture = 'ARM64' }
+                'X86' { $Architecture = 'x86' }
+            }
+        } catch {
+            # Older .NET installs may not expose RuntimeInformation.
+        }
+    }
+    if (-not $Architecture -and ($IsWindows -or $env:OS -eq 'Windows_NT')) {
+        try {
+            $Processor = Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop | Select-Object -First 1
+            switch ([int]$Processor.Architecture) {
+                9 { $Architecture = 'AMD64' }
+                12 { $Architecture = 'ARM64' }
+                { $_ -in 0, 6 } { $Architecture = 'x86' }
+            }
+        } catch {
+            # WMI is optional; the explicit error below stays honest.
+        }
+    }
+    if (-not $Architecture -and ($IsLinux -or $IsMacOS)) {
+        try {
+            switch ((uname -m).Trim()) {
+                'x86_64' { $Architecture = 'AMD64' }
+                'aarch64' { $Architecture = 'ARM64' }
+                'i686' { $Architecture = 'x86' }
+            }
+        } catch {
+            # Keep the explicit error below.
+        }
+    }
     switch ($Architecture) {
         'AMD64' { return 'amd64' }
         'ARM64' { return 'arm64' }

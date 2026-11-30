@@ -290,7 +290,10 @@ def test_finding_details_preserve_fields_and_recommendation_with_new_layout(size
             assert plain_text(app.query_one("#finding-next-step", Static)) == "NEXT STEP"
             assert plain_text(app.query_one("#finding-recommendation", Static)) == f"Fix: {finding['recommendation']}"
             side.scroll_end(animate=False)
-            await pilot.pause()
+            for _ in range(20):
+                if app.query_one("#finding-recommendation").region.bottom <= side.content_region.bottom:
+                    break
+                await pilot.pause(.05)
             assert app.query_one("#finding-recommendation").region.bottom <= side.content_region.bottom
             await pilot.press("down", "enter")
             assert side.border_title == "SELECTED FINDING / 02 OF 02"

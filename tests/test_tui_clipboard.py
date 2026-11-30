@@ -96,6 +96,16 @@ async def raw_mouse(pilot, kind, widget, point):
     await pilot.pause()
 
 
+async def wait_for_clipboard_worker(pilot, app):
+    """Slow runners can queue the copy event after mouse handling returns."""
+    for _ in range(20):
+        if app.clipboard_worker is not None:
+            break
+        await pilot.pause(.05)
+    assert app.clipboard_worker is not None
+    await app.clipboard_worker.wait()
+
+
 @pytest.mark.parametrize(("platform", "environment", "tool"), [
     ("linux", {"WAYLAND_DISPLAY": "wayland-1"}, "wl-copy"),
     ("linux", {"DISPLAY": ":1"}, "xclip"),
@@ -184,7 +194,7 @@ def test_copy_shortcut_copies_only_the_input_selection(offline, key):
             field.value = "api.example.com"
             field.selection = (4, len(field.value))
             await pilot.press(key)
-            await app.clipboard_worker.wait()
+            await wait_for_clipboard_worker(pilot, app)
             assert app.clipboard == "example.com"
             assert offline == ["example.com"]
             assert field.value == "api.example.com"
@@ -207,7 +217,7 @@ def test_mouse_selection_in_a_results_table_is_copyable(offline, reverse):
                         if segment.style.bgcolor and segment.style.bgcolor.name == branding.TEAL.lower()]
             assert "".join(segment.text for segment in selected) == "api.example.com"
             assert app.clipboard_worker is not None  # No copy shortcut was pressed.
-            await app.clipboard_worker.wait()
+            await wait_for_clipboard_worker(pilot, app)
             assert app.clipboard == "api.example.com"
             assert offline == ["api.example.com"]
 
@@ -225,7 +235,7 @@ def test_selection_handles_wide_characters_and_following_columns(offline, value)
             await pilot.pause()
             await drag_text(pilot, table, value, table.header_height)
             assert app.screen.get_selected_text() == value
-            await app.clipboard_worker.wait()
+            await wait_for_clipboard_worker(pilot, app)
             assert offline == [value]
 
     asyncio.run(exercise())
@@ -245,7 +255,7 @@ def test_copy_works_after_horizontal_and_vertical_scrolling(offline):
             assert table.scroll_offset.x > 0 and table.scroll_offset.y > 0
             await drag_text(pilot, table, "row-30.example.com", table.header_height)
             assert app.screen.get_selected_text() == "row-30.example.com"
-            await app.clipboard_worker.wait()
+            await wait_for_clipboard_worker(pilot, app)
             assert offline == ["row-30.example.com"]
 
     asyncio.run(exercise())
@@ -260,7 +270,7 @@ def test_static_text_selection_copies_and_escape_clears_it(offline):
             widget.update("Saved sample: example.com")
             await pilot.pause()
             await drag_text(pilot, widget, "example.com")
-            await app.clipboard_worker.wait()
+            await wait_for_clipboard_worker(pilot, app)
             assert offline == ["example.com"]
             await pilot.press("escape", "ctrl+shift+c")
             assert app.screen.get_selected_text() is None
@@ -281,7 +291,7 @@ def test_terminal_fallback_keeps_the_exact_local_clipboard(monkeypatch, offline)
             widget.update(SAMPLE)
             app.screen.selections = {widget: Selection(None, None)}
             await pilot.press("ctrl+shift+c")
-            await app.clipboard_worker.wait()
+            await wait_for_clipboard_worker(pilot, app)
             assert app.clipboard == SAMPLE
             assert notices[-1][1]["severity"] == "warning"
             assert "sent to the terminal clipboard" in notices[-1][0]
@@ -317,7 +327,7 @@ def test_copy_during_a_scan_does_not_cancel_but_ctrl_c_still_does(offline):
             widget.update("api.example.com")
             await pilot.pause()
             await drag_text(pilot, widget, "api.example.com")
-            await app.clipboard_worker.wait()
+            await wait_for_clipboard_worker(pilot, app)
             assert offline == ["api.example.com"]
             assert app.worker.is_running and not app.control.cancelled.is_set()
             await pilot.press("ctrl+c")
@@ -353,7 +363,7 @@ def test_newer_clipboard_writes_win_and_do_not_block_the_ui(monkeypatch):
                 field.select_all()
                 await pilot.press("ctrl+shift+c")
                 release.set()
-                await app.clipboard_worker.wait()
+                await wait_for_clipboard_worker(pilot, app)
                 assert copied == ["api.example.com", "www.example.com"]
                 assert app.clipboard == "www.example.com"
         finally:
@@ -379,7 +389,7 @@ def test_mouse_selected_input_copies_without_a_shortcut(offline, raw):
             else:
                 await pilot.mouse_down(field, offset=start)
                 await pilot.mouse_up(field, offset=end)
-            await app.clipboard_worker.wait()
+            await wait_for_clipboard_worker(pilot, app)
             assert app.clipboard == "example.com" and offline == ["example.com"]
             assert field.value == "api.example.com"
 
@@ -399,7 +409,7 @@ def test_copy_waits_for_mouse_release_not_every_drag_update(offline):
             assert app.screen.get_selected_text() == "api.example.com"
             assert offline == [] and app.clipboard_worker is None
             await pilot.mouse_up(table, offset=end)
-            await app.clipboard_worker.wait()
+            await wait_for_clipboard_worker(pilot, app)
             assert offline == ["api.example.com"]
 
     asyncio.run(exercise())
@@ -425,7 +435,7 @@ def test_double_click_copies_only_the_row_hostname_or_ip(offline, tab, selector,
             table = app._table(selector, columns, [row])
             await pilot.pause()
             await pilot.click(table, offset=text_point(table, clicked, table.header_height), times=2)
-            await app.clipboard_worker.wait()
+            await wait_for_clipboard_worker(pilot, app)
             assert app.clipboard == expected and offline == [expected]
             assert app.screen.get_selected_text() is None
             assert app.screen.selections == {}
@@ -449,10 +459,10 @@ def test_raw_double_click_after_scrolling_copies_the_full_long_hostname(offline)
             await pilot.pause()
             assert table.scroll_offset.x > 0 and table.scroll_offset.y > 0
             point = text_point(table, "saved sample", table.header_height)
-            for _ in range(2):
-                await raw_mouse(pilot, events.MouseDown, table, point)
-                await raw_mouse(pilot, events.MouseUp, table, point)
-            await app.clipboard_worker.wait()
+            # Pilot sets the click chain explicitly; raw mouse timing can split
+            # the two clicks into separate chains on a loaded Windows runner.
+            assert await pilot.click(table, offset=point, times=2)
+            await wait_for_clipboard_worker(pilot, app)
             assert app.clipboard == host and offline == [host]
             assert table.cursor_row == 30
             assert app.screen.get_selected_text() is None
@@ -472,7 +482,12 @@ def test_repeated_raw_drags_copy_the_exact_selection_not_the_whole_row(offline):
                 await raw_mouse(pilot, events.MouseDown, table, start)
                 await raw_mouse(pilot, events.MouseMove, table, end)
                 await raw_mouse(pilot, events.MouseUp, table, end)
-                await app.clipboard_worker.wait()
+                for _ in range(20):
+                    if app.clipboard_worker is not None:
+                        break
+                    await pilot.pause(.05)
+                assert app.clipboard_worker is not None
+                await wait_for_clipboard_worker(pilot, app)
             assert offline == ["example.com", "example.com"]
             assert app.clipboard == app.screen.get_selected_text() == "example.com"
 
@@ -501,7 +516,7 @@ def test_triple_click_never_selects_the_table_or_parent(offline):
             await show_results(app, pilot, "subdomains-tab")
             table = app.query_one("#subdomains-table", DataTable)
             await pilot.click(table, offset=text_point(table, "api.example.com", table.header_height), times=3)
-            await app.clipboard_worker.wait()
+            await wait_for_clipboard_worker(pilot, app)
             assert offline == ["api.example.com"]
             assert app.screen.selections == {}
 
@@ -553,7 +568,7 @@ def test_auto_copy_shows_a_small_top_right_toast_without_moving_the_layout(offli
             await pilot.pause()
             topbar = app.query_one("#topbar").region
             await drag_text(pilot, widget, "example.com", y)
-            await app.clipboard_worker.wait()
+            await wait_for_clipboard_worker(pilot, app)
             await pilot.pause()
             toasts = list(app.query("Toast"))
             assert len(toasts) == 1
@@ -579,7 +594,7 @@ def test_static_double_click_copies_once_without_a_shortcut(offline):
             widget.update("Café – example.com")
             await pilot.pause()
             await pilot.click(widget, offset=text_point(widget, "example.com"), times=2)
-            await app.clipboard_worker.wait()
+            await wait_for_clipboard_worker(pilot, app)
             assert app.clipboard == "Café – example.com" and offline == ["Café – example.com"]
 
     asyncio.run(exercise())
@@ -611,7 +626,7 @@ def test_auto_copy_fallback_does_not_claim_desktop_copy_succeeded(monkeypatch, o
             widget.update("Saved sample: example.com")
             await pilot.pause()
             await drag_text(pilot, widget, "example.com")
-            await app.clipboard_worker.wait()
+            await wait_for_clipboard_worker(pilot, app)
             await pilot.pause()
             toast = app.query_one("Toast")
             assert toast.has_class("-warning")

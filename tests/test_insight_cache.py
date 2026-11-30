@@ -1,6 +1,19 @@
+import json
+import os
+import subprocess
+
 from exposureiq import storage
 from exposureiq.insight import cache
-import json
+from exposureiq.private_files import is_private
+
+
+def make_insecure(path):
+    """Grant broad read access in a way each OS actually understands."""
+    if os.name == "nt":
+        subprocess.run(["icacls", str(path), "/grant", "*S-1-1-0:(R)"],
+                       check=True, capture_output=True, text=True, timeout=30)
+    else:
+        path.chmod(0o644)
 
 
 def test_scan_cache_hit_miss_and_content_hash(tmp_path, monkeypatch, ai_scan_factory):
@@ -30,8 +43,8 @@ def test_private_summary_cache_and_key_dimensions():
     assert cache.put_cached("summary", key, {"text": secret, "api_key": secret}, secrets=(secret,))
     assert cache.get_cached("summary", key) == {"text": "[redacted]"}
     path = cache._path("summary", key)
-    assert path.stat().st_mode & 0o777 == 0o600
-    assert path.parent.stat().st_mode & 0o777 == 0o700
+    assert is_private(path)
+    assert is_private(path.parent)
     path.write_text("bad JSON", encoding="utf-8")
     assert cache.get_cached("summary", key) is None
 
@@ -53,7 +66,7 @@ def test_cache_inside_project_or_public_cache_is_ignored(monkeypatch, tmp_path):
     key = cache.summary_key("input", "fake", "v1")
     assert cache.put_cached("summary", key, {"text": "fixture"})
     path = cache._path("summary", key)
-    path.chmod(0o644)
+    make_insecure(path)
     assert cache.get_cached("summary", key) is None
     monkeypatch.setattr(locations, "PROJECT_ROOT", tmp_path)
     assert not cache.put_cached("summary", key, {"text": "fixture"})

@@ -18,6 +18,7 @@ from exposureiq.ai.config import AIConfig, confirm_remote
 from exposureiq.ai.provider import FakeProvider
 from exposureiq.ai.service import AIService
 from exposureiq.viewer import make_server
+from exposureiq.viewer import reader as reader_module
 from exposureiq.viewer.reader import MAX_SCAN_BYTES, ViewerError, read_scan
 from exposureiq.viewer.server import SECURITY_HEADERS, SESSION_HEADER, ViewerState
 
@@ -326,6 +327,7 @@ def test_symlinks_invalid_files_and_modified_scan_ids_fail_closed(saved_root, tm
             read_scan(path, saved_root)
 
 
+@pytest.mark.skipif(os.name != "posix", reason="directory-relative O_NOFOLLOW race test is POSIX only")
 def test_no_follow_prevents_symlink_swap_between_check_and_open(saved_root, tmp_path, ai_scan_factory, monkeypatch):
     target = saved_root / "example.com" / "scan-0.json"
     outside = tmp_path / "private.json"
@@ -345,7 +347,7 @@ def test_no_follow_prevents_symlink_swap_between_check_and_open(saved_root, tmp_
 
 
 def test_reader_fails_closed_without_safe_platform_open(saved_root, monkeypatch):
-    monkeypatch.setattr(os, "supports_dir_fd", set())
+    monkeypatch.setattr(reader_module, "_secure_open_supported", lambda: False)
     with pytest.raises(ViewerError, match="unavailable"):
         read_scan(saved_root / "example.com" / "scan-0.json", saved_root)
 

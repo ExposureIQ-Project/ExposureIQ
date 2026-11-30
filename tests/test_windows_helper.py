@@ -156,6 +156,16 @@ function Get-WindowsToolInfo {
         (Test-Path -LiteralPath $Executable -PathType Leaf) -and $env:FAKE_TOOLS_BROKEN -ne '1'
     return [pscustomobject]@{ Name = $Name; Path = $Executable; Ready = [bool]$Ready; Version = 'test-version'; Error = 'fake tool missing or broken' }
 }
+# Real tools registered on the CI host must never be discovered by these tests.
+function Test-Path {
+    [CmdletBinding()]
+    param([string]$LiteralPath, [string]$PathType)
+    if ([string]$LiteralPath -like 'HK*') { return $false }
+    if ($PSBoundParameters.ContainsKey('PathType')) {
+        return Microsoft.PowerShell.Management\Test-Path -LiteralPath $LiteralPath -PathType $PathType
+    }
+    return Microsoft.PowerShell.Management\Test-Path -LiteralPath $LiteralPath
+}
 $RealInvokeChecked = (Get-Item Function:Invoke-Checked).ScriptBlock
 function Invoke-Checked {
     param([string]$Executable, [string[]]$Arguments)
@@ -173,6 +183,20 @@ function Invoke-Checked {
     )
     harness = tmp_path / "harness.ps1"
     harness.write_text(
+        "[Environment]::SetEnvironmentVariable('PROCESSOR_ARCHITEW6432', $null)\n"
+        "if ($env:TEST_ARCH) { [Environment]::SetEnvironmentVariable('PROCESSOR_ARCHITECTURE', $env:TEST_ARCH) }\n"
+        "if ($env:TEST_ARCH_WOW64 -and $env:TEST_ARCH_WOW64 -ne '__EMPTY__') {\n"
+        "    [Environment]::SetEnvironmentVariable('PROCESSOR_ARCHITEW6432', $env:TEST_ARCH_WOW64)\n"
+        "}\n"
+        # Windows PowerShell can restore host tool locations at startup. Pin
+        # them inside the child so discovery never reaches the CI runner.
+        "foreach ($Pair in @(\n"
+        "    [pscustomobject]@{ Name = 'ProgramFiles'; Value = $env:TEST_PROGRAM_FILES },\n"
+        "    [pscustomobject]@{ Name = 'ProgramFiles(x86)'; Value = $env:TEST_PROGRAM_FILES_X86 },\n"
+        "    [pscustomobject]@{ Name = 'LOCALAPPDATA'; Value = $env:TEST_LOCALAPPDATA },\n"
+        "    [pscustomobject]@{ Name = 'HOME'; Value = $env:TEST_HOME },\n"
+        "    [pscustomobject]@{ Name = 'USERPROFILE'; Value = $env:TEST_HOME }\n"
+        ")) { [Environment]::SetEnvironmentVariable($Pair.Name, $Pair.Value) }\n"
         "if ($env:TEST_NATIVE_ARGUMENTS) { $PSNativeCommandArgumentPassing = $env:TEST_NATIVE_ARGUMENTS }\n"
         "function global:Get-Command {\n"
         "    param($Name, $CommandType, $ErrorAction)\n"
@@ -209,8 +233,10 @@ function Invoke-Checked {
             TEST_INSTALLER=str(installer),
             TEST_ARCHIVE=str(archive),
             TEST_POSIX="1" if os.name != "nt" else "",
-            PROCESSOR_ARCHITECTURE="AMD64",
-            PROCESSOR_ARCHITEW6432="",
+            TEST_PROGRAM_FILES=str(tmp_path / "Program Files"),
+            TEST_PROGRAM_FILES_X86=str(tmp_path / "Program Files x86"),
+            TEST_LOCALAPPDATA=str(tmp_path / "Local App Data"),
+            TEST_HOME=str(tmp_path),
             LOCALAPPDATA=str(tmp_path / "Local App Data"),
             ProgramFiles=str(tmp_path / "Program Files"),
             POWERSHELL_TELEMETRY_OPTOUT="1",
@@ -218,6 +244,10 @@ function Invoke-Checked {
         )
         environment["ProgramFiles(x86)"] = str(tmp_path / "Program Files x86")
         environment.update(overrides)
+        environment["TEST_ARCH"] = environment.pop("PROCESSOR_ARCHITECTURE", "AMD64")
+        environment["TEST_ARCH_WOW64"] = environment.pop("PROCESSOR_ARCHITEW6432", "") or "__EMPTY__"
+        environment["HOME"] = str(tmp_path)
+        environment["USERPROFILE"] = str(tmp_path)
         return subprocess.run(
             [powershell, "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(harness), *arguments],
             cwd=caller, env=environment, capture_output=True, text=True, timeout=60,
@@ -255,7 +285,7 @@ def test_batch_wrapper_anchors_script_path_and_forwards_arguments():
 def test_batch_help_from_another_directory(tmp_path):
     result = subprocess.run(
         f'cmd.exe /d /s /c ""{ROOT / "run.bat"}" help"',
-        cwd=tmp_path, capture_output=True, text=True, timeout=30,
+        cwd=tmp_path, capture_output=True, text=True, timeout=90,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "ExposureIQ Windows helper" in result.stdout

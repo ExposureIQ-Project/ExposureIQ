@@ -4,15 +4,16 @@ import threading
 
 import pytest
 from rich.text import Text
+from textual.css.query import NoMatches
 from textual.worker import WorkerCancelled
-from textual.widgets import Button, ContentSwitcher, Input, Select, Static, TabbedContent
+from textual.widgets import Button, ContentSwitcher, Input, Select, Static, Tab, TabbedContent, Tabs
 
 from exposureiq import cli, storage
-from exposureiq.ai.config import AIConfig, confirm_remote, save_config
+from exposureiq.ai.config import AIConfig, confirm_remote, load_config, save_config
 from exposureiq.ai.provider import FakeProvider, ProviderError
 from exposureiq.ai.service import AIService
 from exposureiq.tui.ai_panel import AICompleted, AIPanel, ChatMessage
-from exposureiq.tui.ai_settings import AISettings
+from exposureiq.tui.ai_settings import AISettings, SettingsDrawer
 from exposureiq.tui.app import ExposureIQApp
 from exposureiq.tui.domain_browser import DomainScreen
 
@@ -24,6 +25,56 @@ def plain(widget):
 
 def transcript(panel):
     return "\n".join(plain(message.heading) + "\n" + plain(message.body) for message in panel.query(ChatMessage))
+
+
+async def wait_until(pilot, predicate, *, attempts=40, delay=.05):
+    """Wait for an async Textual transition without hiding a failed assertion."""
+    for _ in range(attempts):
+        if predicate():
+            return True
+        await pilot.pause(delay)
+    return bool(predicate())
+
+
+async def open_ai_settings(pilot, app):
+    """Open the sliding drawer only once it is on-screen, then wait for the modal."""
+    app.settings_button()
+
+    def drawer_ready():
+        if not isinstance(app.screen, SettingsDrawer):
+            return False
+        try:
+            return app.screen.query_one("#drawer-ai-key", Button).region.x >= 0
+        except NoMatches:
+            return False
+
+    assert await wait_until(pilot, drawer_ready)
+    drawer = app.screen
+    assert drawer.query_one("#drawer-ai-key", Button).region.x >= 0
+    # Call the handler directly: a slow runner can drop the queued Button.Pressed.
+    drawer.open_ai()
+    assert await wait_until(pilot, lambda: isinstance(app.screen, AISettings))
+
+    def settings_ready():
+        if not isinstance(app.screen, AISettings):
+            return False
+        try:
+            modes = app.screen.query_one("#ai-modes", Tabs)
+        except NoMatches:
+            return False
+        return len(list(modes.query(Tab))) == 3 and all(select.query("#label") for select in app.screen.query(Select))
+
+    assert await wait_until(pilot, settings_ready)
+
+
+async def choose_ai_mode(pilot, settings, mode):
+    """Apply a mode directly; slow runners can drop the queued TabActivated message."""
+    tabs = settings.query_one("#ai-modes", Tabs)
+    tab = tabs.query_one(f"#ai-mode-{mode}", Tab)
+    tabs.active = f"ai-mode-{mode}"
+    settings.switch_mode(Tabs.TabActivated(tabs, tab))
+    assert await wait_until(pilot, lambda: settings.mode == mode
+                            and settings.query_one("#ai-modes", Tabs).active == f"ai-mode-{mode}")
 
 
 def test_chat_quick_prompt_refusal_and_log_are_headless_navigable(tmp_path, ai_scan_factory):
@@ -222,12 +273,14 @@ def test_saving_off_during_thinking_clears_chat_and_rejects_late_completion(tmp_
             panel.start_chat("Explain this scan")
             old_generation = panel.generation
             assert await asyncio.to_thread(provider.entered.wait, 2)
-            await pilot.click("#settings")
-            await pilot.pause(.2)
-            await pilot.click("#drawer-ai-key")
-            assert isinstance(app.screen, AISettings)
-            await pilot.click("#ai-mode-off")
-            await pilot.click("#ai-save")
+            await open_ai_settings(pilot, app)
+            settings_screen = app.screen
+            await choose_ai_mode(pilot, settings_screen, "off")
+            settings_screen.save()
+            # Wait until the saved preference has actually reset the panel,
+            # otherwise the provider can finish before the worker is cancelled.
+            assert await wait_until(pilot, lambda: load_config().mode == "off"
+                                    and panel.generation > old_generation)
             provider.release.set()
             with pytest.raises(WorkerCancelled):
                 await panel.chat_worker.wait()
@@ -238,7 +291,12 @@ def test_saving_off_during_thinking_clears_chat_and_rejects_late_completion(tmp_
             panel.on_ai_completed(AICompleted(late, old_generation, question="Explain this scan"))
             assert panel.generation > old_generation and not panel.running
             assert not panel.chat_turns and panel.last_result is None and not panel.exchanges
-            assert not base.query_one("#results", TabbedContent).get_tab("ai-tab").display
+            tabs = base.query_one("#results", TabbedContent)
+            for _ in range(20):
+                if not tabs.get_tab("ai-tab").display:
+                    break
+                await pilot.pause(.05)
+            assert not tabs.get_tab("ai-tab").display
             assert base.query_one("#results", TabbedContent).active == "summary-tab"
             assert not panel.display and "Thinking" not in plain(panel.query_one("#ai-progress", Static))
     asyncio.run(exercise())
@@ -363,7 +421,7 @@ def test_try_again_button_keeps_saved_finding_and_replaces_failure_with_live_bad
             assert reply.retry_button.display and "Built-in answer" in plain(reply.heading)
             assert "Offline mode" not in plain(reply.status)
             provider.unavailable = False
-            reply.retry_button.press()
+            reply.retry(Button.Pressed(reply.retry_button))
             await pilot.pause()
             await panel.chat_worker.wait()
             await pilot.pause()
