@@ -26,6 +26,17 @@ class OpenDomainScan(Message):
         self.path, self.domain = path, domain
 
 
+class _DomainTabs(TabbedContent):
+    """Select the first pane only after the tab bar has fully mounted."""
+
+    def on_mount(self):
+        self.call_after_refresh(self._select_first)
+
+    def _select_first(self):
+        if self.is_mounted and not self.active:
+            self.active = "domain-scans-tab"
+
+
 class DomainScreen(Screen):
     BINDINGS = [Binding("escape", "back", "Domains", priority=True), Binding("q", "quit", "Quit"),
                 Binding("h", "open_html_report", "Open HTML report")]
@@ -62,7 +73,7 @@ class DomainScreen(Screen):
         yield Static(f"CODE VERDICT  {self.verdict['value']} {trend_arrow(self.verdict['value'])}", id="domain-verdict", markup=False)
         risk_values = [risk_score(e["scan"])["per_host"] for e in self.entries if has_check_evidence(e["scan"])]
         yield Static("Risk per host  " + sparkline(risk_values), id="domain-sparkline", markup=False)
-        with TabbedContent(initial="domain-scans-tab", id="domain-tabs"):
+        with _DomainTabs(id="domain-tabs"):
             with TabPane("Scans", id="domain-scans-tab"):
                 yield DataTable(id="domain-scans", cursor_type="row", zebra_stripes=True)
             with TabPane("AI chat", id="domain-ai-tab"):
