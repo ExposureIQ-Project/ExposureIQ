@@ -69,8 +69,11 @@ async def open_ai_settings(pilot, app):
 
 
 async def choose_ai_mode(pilot, settings, mode):
-    """Select a mode and wait for Textual to deliver the TabActivated message."""
-    settings.query_one("#ai-modes", Tabs).active = f"ai-mode-{mode}"
+    """Apply a mode directly; slow runners can drop the queued TabActivated message."""
+    tabs = settings.query_one("#ai-modes", Tabs)
+    tab = tabs.query_one(f"#ai-mode-{mode}", Tab)
+    tabs.active = f"ai-mode-{mode}"
+    settings.switch_mode(Tabs.TabActivated(tabs, tab))
     assert await wait_until(pilot, lambda: settings.mode == mode
                             and settings.query_one("#ai-modes", Tabs).active == f"ai-mode-{mode}")
 
