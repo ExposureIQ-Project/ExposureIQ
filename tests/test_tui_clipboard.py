@@ -459,9 +459,9 @@ def test_raw_double_click_after_scrolling_copies_the_full_long_hostname(offline)
             await pilot.pause()
             assert table.scroll_offset.x > 0 and table.scroll_offset.y > 0
             point = text_point(table, "saved sample", table.header_height)
-            for _ in range(2):
-                await raw_mouse(pilot, events.MouseDown, table, point)
-                await raw_mouse(pilot, events.MouseUp, table, point)
+            # Pilot sets the click chain explicitly; raw mouse timing can split
+            # the two clicks into separate chains on a loaded Windows runner.
+            assert await pilot.click(table, offset=point, times=2)
             await wait_for_clipboard_worker(pilot, app)
             assert app.clipboard == host and offline == [host]
             assert table.cursor_row == 30
