@@ -191,26 +191,42 @@ class AIPanel(Vertical):
         service = getattr(self.app, "ai_service", None) or AIService()
         self.apply_preferences(service._configuration())
 
+    def _first(self, selector):
+        """Return a child only after Textual mounts it; slow runners can mount late."""
+        for widget in self.query(selector):
+            return widget
+        return None
+
     def apply_preferences(self, config: AIConfig, *, reset=False):
         if reset:
             self._clear_chat()
         self.enabled = config.mode != "off"
         self.developer_mode = config.developer_mode
         self.display = self.enabled
-        self.query_one(f"#{self.prefix}-log-toggle", Button).display = self.enabled and self.developer_mode
-        self.query_one(".ai-formula").display = self.developer_mode
+        toggle = self._first(f"#{self.prefix}-log-toggle")
+        if toggle is not None:
+            toggle.display = self.enabled and self.developer_mode
+        formula = self._first(".ai-formula")
+        if formula is not None:
+            formula.display = self.developer_mode
         if not self.developer_mode:
-            self.query_one(f"#{self.prefix}-views", ContentSwitcher).current = f"{self.prefix}-chat-view"
-            self.query_one(f"#{self.prefix}-log-toggle", Button).label = "AI logs"
+            views = self._first(f"#{self.prefix}-views")
+            if views is not None:
+                views.current = f"{self.prefix}-chat-view"
+            if toggle is not None:
+                toggle.label = "AI logs"
         self._controls()
 
     def _controls(self):
         disabled = self.running or not self.enabled or self.raw_scan is None
         for suffix in ("explain", "fix-first", "most-exposed", "chat-send"):
-            self.query_one(f"#{self.prefix}-{suffix}", Button).disabled = disabled
-        self.query_one(f"#{self.prefix}-chat-input", Input).disabled = disabled
-        self.query_one(f"#{self.prefix}-questions", Select).disabled = disabled
-        self.query_one(f"#{self.prefix}-wording-mode", Select).disabled = disabled
+            widget = self._first(f"#{self.prefix}-{suffix}")
+            if widget is not None:
+                widget.disabled = disabled
+        for selector in (f"#{self.prefix}-chat-input", f"#{self.prefix}-questions", f"#{self.prefix}-wording-mode"):
+            widget = self._first(selector)
+            if widget is not None:
+                widget.disabled = disabled
         for retry in self.query(".ai-retry"):
             retry.disabled = disabled
 
