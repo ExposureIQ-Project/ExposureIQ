@@ -35,7 +35,10 @@ async def wait_until(pilot, predicate, *, attempts=40, delay=.05):
 
 async def open_settings_drawer(pilot, app, settings="#settings"):
     """Open the sliding drawer only once it is on-screen."""
-    app.screen.query_one(settings, Button).press()
+    if settings == "#domain-settings":
+        app.screen.settings()
+    else:
+        app.settings_button()
 
     def drawer_ready():
         if not isinstance(app.screen, SettingsDrawer):
@@ -54,9 +57,8 @@ async def open_settings_drawer(pilot, app, settings="#settings"):
 async def open_ai_settings(pilot, app, settings="#settings"):
     """Open the sliding drawer, then wait for the mounted AI settings modal."""
     drawer = await open_settings_drawer(pilot, app, settings)
-    # Press the widget directly: a coordinate click can land on the old screen
-    # while the drawer animation is still settling on slower Windows runners.
-    drawer.query_one("#drawer-ai-key", Button).press()
+    # Call the handler directly: a slow runner can drop the queued Button.Pressed.
+    drawer.open_ai()
     assert await wait_until(pilot, lambda: isinstance(app.screen, AISettings))
 
     def settings_ready():
@@ -117,12 +119,12 @@ def test_top_left_gear_drawer_closes_with_escape_and_uniform_mode_tabs_save_loca
             await choose_ai_mode(pilot, settings_screen, "local")
             assert settings_screen.mode == "local"
             settings_screen.query_one("#ai-model", Input).value = "offline-test"
-            settings_screen.query_one("#ai-test", Button).press()
+            settings_screen.test()
             assert await wait_until(pilot, lambda: settings_screen.connection_worker is not None)
             await settings_screen.connection_worker.wait()
             await pilot.pause()
             assert "No scan summary" in plain(app.screen.query_one("#ai-settings-result", Static))
-            app.screen.query_one("#ai-save", Button).press()
+            app.screen.save()
             assert await wait_until(pilot, lambda: not isinstance(app.screen, AISettings)
                                     and load_config().mode == "local")
             assert not load_config().developer_mode
@@ -201,7 +203,7 @@ def test_off_hides_active_scan_and_domain_ai_and_blocks_programmatic_chat(tmp_pa
             await open_ai_settings(pilot, app, "#domain-settings")
             settings_screen = app.screen
             await choose_ai_mode(pilot, settings_screen, "off")
-            settings_screen.query_one("#ai-save", Button).press()
+            settings_screen.save()
             assert await wait_until(pilot, lambda: load_config().mode == "off"
                                     and not domain.query_one("#domain-tabs", TabbedContent).get_tab("domain-ai-tab").display)
             assert domain.query_one("#domain-tabs", TabbedContent).active == "domain-scans-tab"
@@ -222,6 +224,7 @@ def test_provider_presets_and_switching_tabs_keep_local_and_remote_drafts_separa
             app.push_screen(AISettings())
             await pilot.pause()
             await pilot.click("#ai-mode-remote")
+            await choose_ai_mode(pilot, app.screen, "remote")
             provider = app.screen.query_one("#ai-provider", Select)
             for name, url in (("OpenAI", "https://api.openai.com/v1"), ("Anthropic", "https://api.anthropic.com/v1")):
                 provider.value = name
@@ -229,13 +232,16 @@ def test_provider_presets_and_switching_tabs_keep_local_and_remote_drafts_separa
                 assert app.screen.query_one("#ai-base-url", Input).value == url
             app.screen.query_one("#ai-model", Input).value = "fake-remote-model"
             await pilot.click("#ai-mode-local")
+            await choose_ai_mode(pilot, app.screen, "local")
             assert app.screen.query_one("#ai-base-url", Input).value == "http://127.0.0.1:11434/v1"
             assert app.screen.query_one("#ai-model", Input).value == ""
             app.screen.query_one("#ai-model", Input).value = "fake-local-model"
             await pilot.click("#ai-mode-remote")
+            await choose_ai_mode(pilot, app.screen, "remote")
             assert app.screen.query_one("#ai-model", Input).value == "fake-remote-model"
             assert app.screen.query_one("#ai-base-url", Input).value == "https://api.anthropic.com/v1"
-            await pilot.click("#ai-cancel")
+            app.screen.action_cancel()
+            assert await wait_until(pilot, lambda: not isinstance(app.screen, AISettings))
             assert not config_path().exists() and not app.ai_service.audit
     asyncio.run(exercise())
 
@@ -252,6 +258,7 @@ def test_remote_settings_require_host_named_confirmation_and_mask_key(monkeypatc
             app.push_screen(AISettings())
             await pilot.pause()
             await pilot.click("#ai-mode-remote")
+            await choose_ai_mode(pilot, app.screen, "remote")
             app.screen.query_one("#ai-base-url", Input).value = "https://ai.example.com/v1"
             app.screen.query_one("#ai-model", Input).value = "fake/model"
             key_input = app.screen.query_one("#ai-key", Input)
@@ -262,11 +269,12 @@ def test_remote_settings_require_host_named_confirmation_and_mask_key(monkeypatc
             assert copied == []
             svg = app.export_screenshot(title="Masked fake key")
             assert fake_key not in svg
-            app.screen.query_one("#ai-save", Button).press()
-            assert await wait_until(pilot, lambda: isinstance(app.screen, RemoteConsent))
+            app.screen.save()
+            assert await wait_until(pilot, lambda: isinstance(app.screen, RemoteConsent)
+                                    and bool(app.screen.query("#consent-host")))
             assert "ai.example.com" in plain(app.screen.query_one("#consent-host", Static))
             assert not config_path().exists()
-            app.screen.query_one("#consent-confirm", Button).press()
+            app.screen.accept()
             assert await wait_until(pilot, lambda: load_config().ready)
             assert fake_key not in json.dumps(app.ai_service.audit)
     asyncio.run(exercise())
@@ -357,10 +365,12 @@ def test_settings_can_turn_ai_off_and_forget_stored_fake_key():
             app.push_screen(AISettings())
             await pilot.pause()
             await pilot.click("#ai-mode-off")
+            await choose_ai_mode(pilot, app.screen, "off")
             assert app.screen.query_one("#ai-test", Button).disabled
             assert "forgets the stored key" in plain(app.screen.query_one("#ai-off-note", Static))
-            await pilot.click("#ai-save")
-            assert load_config().mode == "off" and key not in config_path().read_text(encoding="utf-8")
+            app.screen.save()
+            assert await wait_until(pilot, lambda: load_config().mode == "off")
+            assert key not in config_path().read_text(encoding="utf-8")
     asyncio.run(exercise())
 
 

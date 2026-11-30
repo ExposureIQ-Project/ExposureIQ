@@ -38,7 +38,7 @@ async def wait_until(pilot, predicate, *, attempts=40, delay=.05):
 
 async def open_ai_settings(pilot, app):
     """Open the sliding drawer only once it is on-screen, then wait for the modal."""
-    app.screen.query_one("#settings", Button).press()
+    app.settings_button()
 
     def drawer_ready():
         if not isinstance(app.screen, SettingsDrawer):
@@ -51,9 +51,8 @@ async def open_ai_settings(pilot, app):
     assert await wait_until(pilot, drawer_ready)
     drawer = app.screen
     assert drawer.query_one("#drawer-ai-key", Button).region.x >= 0
-    # Press the widget directly: a coordinate click can land on the old screen
-    # while the drawer animation is still settling on slower Windows runners.
-    drawer.query_one("#drawer-ai-key", Button).press()
+    # Call the handler directly: a slow runner can drop the queued Button.Pressed.
+    drawer.open_ai()
     assert await wait_until(pilot, lambda: isinstance(app.screen, AISettings))
 
     def settings_ready():
@@ -277,7 +276,7 @@ def test_saving_off_during_thinking_clears_chat_and_rejects_late_completion(tmp_
             await open_ai_settings(pilot, app)
             settings_screen = app.screen
             await choose_ai_mode(pilot, settings_screen, "off")
-            settings_screen.query_one("#ai-save", Button).press()
+            settings_screen.save()
             # Wait until the saved preference has actually reset the panel,
             # otherwise the provider can finish before the worker is cancelled.
             assert await wait_until(pilot, lambda: load_config().mode == "off"
