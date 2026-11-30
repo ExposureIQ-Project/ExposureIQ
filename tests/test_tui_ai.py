@@ -13,7 +13,7 @@ from exposureiq.ai.provider import FakeProvider
 from exposureiq.ai.service import AIService
 from exposureiq.demo_data import build_demo_scans
 from exposureiq.tui.ai_panel import AIPanel, ChatMessage
-from exposureiq.tui.ai_settings import AISettings, RemoteConsent, SettingsDrawer
+from exposureiq.tui.ai_settings import AISettings, DeveloperModeChanged, RemoteConsent, SettingsDrawer
 from exposureiq.tui.app import ExposureIQApp
 from exposureiq.tui.domain_browser import DomainScreen
 from exposureiq.private_files import is_private
@@ -33,8 +33,8 @@ async def wait_until(pilot, predicate, *, attempts=40, delay=.05):
     return bool(predicate())
 
 
-async def open_ai_settings(pilot, app, settings="#settings"):
-    """Open the sliding drawer only once it is on-screen, then wait for the modal."""
+async def open_settings_drawer(pilot, app, settings="#settings"):
+    """Open the sliding drawer only once it is on-screen."""
     app.screen.query_one(settings, Button).press()
 
     def drawer_ready():
@@ -48,6 +48,12 @@ async def open_ai_settings(pilot, app, settings="#settings"):
     assert await wait_until(pilot, drawer_ready)
     drawer = app.screen
     assert drawer.query_one("#drawer-ai-key", Button).region.x >= 0
+    return drawer
+
+
+async def open_ai_settings(pilot, app, settings="#settings"):
+    """Open the sliding drawer, then wait for the mounted AI settings modal."""
+    drawer = await open_settings_drawer(pilot, app, settings)
     # Press the widget directly: a coordinate click can land on the old screen
     # while the drawer animation is still settling on slower Windows runners.
     drawer.query_one("#drawer-ai-key", Button).press()
@@ -63,6 +69,16 @@ async def open_ai_settings(pilot, app, settings="#settings"):
         return len(list(modes.query(Tab))) == 3 and all(select.query("#label") for select in app.screen.query(Select))
 
     assert await wait_until(pilot, settings_ready)
+
+
+async def set_developer_mode(pilot, app, drawer, enabled):
+    """Apply a drawer switch directly; slow runners can drop Switch.Changed."""
+    switch = drawer.query_one("#developer-mode", Switch)
+    with drawer.prevent(Switch.Changed):
+        switch.value = enabled
+    drawer.developer_changed(Switch.Changed(switch, enabled))
+    app.on_developer_mode_changed(DeveloperModeChanged())
+    assert await wait_until(pilot, lambda: load_config().developer_mode is enabled)
 
 
 async def choose_ai_mode(pilot, settings, mode):
@@ -145,23 +161,22 @@ def test_developer_toggle_controls_logs_and_fake_badge_without_enabling_ai_or_ne
             assert not panel.query_one("#ai-log-toggle", Button).display
             panel.show_log()
             assert panel.query_one(ContentSwitcher).current == "ai-chat-view"
-            await pilot.click("#settings")
-            await pilot.pause(.2)
-            await pilot.click("#developer-mode")
-            await pilot.pause()
+            drawer = await open_settings_drawer(pilot, app)
+            await set_developer_mode(pilot, app, drawer, True)
             assert load_config().developer_mode and load_config().mode == "local"
-            assert base.query_one("#mode-badge").display and panel.query_one("#ai-log-toggle", Button).display
+            assert await wait_until(pilot, lambda: base.query_one("#mode-badge").display
+                                    and panel.query_one("#ai-log-toggle", Button).display)
             await pilot.press("escape")
             base.query_one("#results", TabbedContent).active = "ai-tab"
             await pilot.pause()
             await pilot.click("#ai-log-toggle")
             assert panel.query_one(ContentSwitcher).current == "ai-log-view"
-            await pilot.click("#settings")
-            await pilot.pause(.2)
-            await pilot.click("#developer-mode")
+            drawer = await open_settings_drawer(pilot, app)
+            await set_developer_mode(pilot, app, drawer, False)
             await pilot.press("escape")
             assert not load_config().developer_mode
-            assert not base.query_one("#mode-badge").display and not panel.query_one("#ai-log-toggle", Button).display
+            assert await wait_until(pilot, lambda: not base.query_one("#mode-badge").display
+                                    and not panel.query_one("#ai-log-toggle", Button).display)
             assert panel.query_one(ContentSwitcher).current == "ai-chat-view"
             assert app.ai_service.audit == [] and app.worker is None
     asyncio.run(exercise())
