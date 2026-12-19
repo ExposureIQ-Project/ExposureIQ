@@ -258,8 +258,11 @@ Ctrl+C stops the server. `--open` optionally opens the private local URL.
   Traversal, symlinks and directory-swap races fail closed; selected changed
   files must be refreshed before display.
 - **Platform limit:** secure reads need `dir_fd`, `O_NOFOLLOW` and `O_DIRECTORY`.
-  Without them (including typical Windows Python), saved files are excluded,
-  not read through a weaker fallback. Use the TUI or generated offline reports.
+  Windows Python lacks them, so there the viewer rejects reparse points
+  (symlinks/junctions) on every path component instead. Where neither check is
+  available, saved files are excluded, not read through a weaker fallback. Use
+  the TUI or generated offline reports. Windows notes:
+  [local viewer on Windows](local-viewer-windows.md).
 - Limits: 500 indexed files / 32 MB total, 8 MB per scan, 500 displayed finding
   rows, 8 KB request bodies, eight chat contexts and one simultaneous AI answer.
   Conversation identifiers isolate browser tabs and clear-chat requests. Off
