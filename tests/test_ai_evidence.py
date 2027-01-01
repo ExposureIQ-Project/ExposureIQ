@@ -7,7 +7,7 @@ from xml.etree import ElementTree
 
 from exposureiq.ai.evaluate import evaluation_table
 
-EVIDENCE = Path(__file__).resolve().parents[1] / "docs" / "stage5-evidence"
+EVIDENCE = Path(__file__).resolve().parents[1] / "docs" / "ai-evidence"
 SCREENSHOTS = (
     "01-home-drawer.svg", "02-masked-settings.svg", "03-remote-consent.svg",
     "04-domain-folders.svg", "05-domain-scans.svg", "06-history-summary.svg",

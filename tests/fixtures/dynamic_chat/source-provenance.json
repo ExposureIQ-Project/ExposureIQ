@@ -1,7 +1,7 @@
 {
-  "historical_manifest": "docs/stage5-evidence/live-drawer-manifest.json",
-  "historical_manifest_sha256": "a729c5bddcc729c3bbad36278cec44b5d823c9fc3c6eff76eabdaf5c77aa013f",
-  "meaning": "Earlier browser captures are historical. Their artifacts and source hashes are unchanged, not relabelled as validation of the dynamic-chat tiers. Capture hashes matched the preserved pre-task sources.",
+  "historical_manifest": "docs/ai-evidence/live-drawer-manifest.json",
+  "historical_manifest_sha256": "814645ec41008ded9eecb82fa094953e451bf6d96410553173c2618bdb5f9491",
+  "meaning": "Earlier browser captures are historical. Their artifact and source hashes are unchanged; capture-helper paths were renamed for the public repo and are recorded explicitly as replacements rather than relabelled as validation of the dynamic-chat tiers.",
   "replaced_sources": {
     "exposureiq/cli.py": {
       "capture_sha256": "147b487d5fbad554e70c9a6675e9b9b0e22a73e78f3e7e3c66db08ce609a7dd7",
@@ -38,6 +38,18 @@
     "exposureiq/viewer/static/live-chat.js": {
       "capture_sha256": "94b39bcead6344afaebe470659be13176fc8965b8b89eb4a32063dfa16a5ad7e",
       "reason": "Tier 1: literal per-answer source, evidence and retry rendering."
+    },
+    "scripts/ai_export_evidence.py": {
+      "capture_sha256": "25fd210a4fc2bce40fc941e596d04997c6ea712abe61cb0e7556bc512794330c",
+      "reason": "Public-repo rename of the capture helper; historical capture hash preserved, paths and default output directory updated."
+    },
+    "scripts/ai_firefox_check.py": {
+      "capture_sha256": "69f623e0446f738fe0c7cb96e3b17a2319330597ca8997adef4bb560b18780d2",
+      "reason": "Public-repo rename of the capture helper; historical capture hash preserved, paths and default output directory updated."
+    },
+    "scripts/ai_live_dom_check.cjs": {
+      "capture_sha256": "3ba379ea3601bb2bc16270050ede22d20f00751f7c3dede304b73f02a15cb000",
+      "reason": "Public-repo rename of the capture helper; historical capture hash preserved, paths and default output directory updated."
     }
   }
 }

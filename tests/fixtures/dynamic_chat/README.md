@@ -13,5 +13,5 @@ fakes and loopback servers — no real keys, remote models or scan targets.
 - [Browser checks](tier2-browser.json) and [deep-link checks](tier3-browser.json)
 - [Local model trial notes](ollama-trial.json) and [model-size advice](ollama-advice.md)
 
-`source-provenance.json` holds hashes used by `tests/test_stage5_evidence.py`
+`source-provenance.json` holds hashes used by `tests/test_ai_evidence.py`
 to verify the historical capture manifest; keep it unchanged.

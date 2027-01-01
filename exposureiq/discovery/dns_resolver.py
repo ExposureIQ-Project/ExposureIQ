@@ -1,4 +1,4 @@
-"""DNS resolution and clean-up (Stage 1, Hassan).
+"""DNS resolution and clean-up.
 
 Takes a list of subdomain names and returns the IP addresses of each one.
 Names that do not exist (or have no answer) are dropped.

@@ -1,4 +1,4 @@
-"""Check each Stage 2 check against the shared fixtures.
+"""Check each fingerprint check against the shared fixtures.
 
 Teammate modules are loaded with pytest.importorskip, so a test is skipped until
 the module is merged and then runs by itself. No network is used anywhere here.

@@ -38,11 +38,11 @@ from exposureiq.viewer import make_server
 from exposureiq.viewer.export import scan_signature
 
 if __package__:
-    from .stage5_evidence import blocked_network
-    from .stage5_natural_fake import NaturalEvidenceProvider
+    from .ai_evidence import blocked_network
+    from .ai_natural_fake import NaturalEvidenceProvider
 else:
-    from stage5_evidence import blocked_network
-    from stage5_natural_fake import NaturalEvidenceProvider
+    from ai_evidence import blocked_network
+    from ai_natural_fake import NaturalEvidenceProvider
 
 ACCEPTANCE = (
     "Explain this scan in simple words.", "what could happen if it kept like that?",
@@ -239,7 +239,7 @@ def viewer_cases(root, scan):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=Path("docs/stage5-evidence"))
+    parser.add_argument("--output", type=Path, default=Path("docs/ai-evidence"))
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="s5-natural-transcripts-", dir="/tmp/opencode") as temporary:
         root = Path(temporary)

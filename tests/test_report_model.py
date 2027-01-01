@@ -1,4 +1,4 @@
-"""Tests for the report model (Stage 4).
+"""Tests for the report model.
 
 All data comes from the checked-in example scan or from copies of it. Nothing
 here touches the network, the results folder, or the clock.

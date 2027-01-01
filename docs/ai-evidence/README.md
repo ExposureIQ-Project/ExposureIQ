@@ -1,4 +1,4 @@
-# Observed Stage 5 evidence
+# Observed AI evidence
 
 All data here is synthetic. No real key, real model endpoint or target traffic
 was used. The twelve SVGs are actual Textual headless captures at **132 × 54**
@@ -156,7 +156,7 @@ Optional L3 remains off.
   [three repeat runs](export-l2-repeatability.json): real installed Firefox,
   synthetic evidence and loopback/offline fake transport only. These do not
   establish real-model accuracy or provider interoperability.
-- [Eight-step presentation](../stage5-presentation.md) and [safety/setup](../ai-safety.md).
+- [Eight-step presentation](../ai-presentation.md) and [safety/setup](../ai-safety.md).
 
 ### Earlier results and retained failures
 
@@ -212,11 +212,11 @@ Failures are not hidden or relabelled green. In particular:
 ### Regenerate with installed tools only
 
 ```bash
-TMPDIR=/tmp/opencode .venv/bin/python scripts/stage5_evidence.py --replace-generated
-TMPDIR=/tmp/opencode .venv/bin/python scripts/stage5_natural_evidence.py
-TMPDIR=/tmp/opencode .venv/bin/python scripts/stage5_export_evidence.py \
+TMPDIR=/tmp/opencode .venv/bin/python scripts/ai_evidence.py --replace-generated
+TMPDIR=/tmp/opencode .venv/bin/python scripts/ai_natural_evidence.py
+TMPDIR=/tmp/opencode .venv/bin/python scripts/ai_export_evidence.py \
   --browser --live --live-repeats 3
-node scripts/stage5_dom_check.cjs
+node scripts/ai_dom_check.cjs
 TMPDIR=/tmp/opencode .venv/bin/python -m pytest -q -ra
 ```
 
@@ -228,7 +228,7 @@ cd "/tmp/opencode/<private-source-snapshot>"
 python3 -m pip wheel --no-deps --no-build-isolation --no-index \
   --wheel-dir /tmp/opencode/s5-wheel .
 cd /path/to/ExposureiQ
-.venv/bin/python scripts/stage5_package_check.py \
+.venv/bin/python scripts/ai_package_check.py \
   --wheel /tmp/opencode/s5-wheel/exposureiq-0.1.0-py3-none-any.whl
 ```
 

@@ -1,4 +1,4 @@
-"""Noise control (Stage 3, Hassan).
+"""Noise control for scan diffs.
 
 Pure data work, no network. Two jobs:
   1. Ignore rules: hide harmless changes (for example a CDN rotating its IPs)

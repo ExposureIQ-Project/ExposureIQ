@@ -1,4 +1,4 @@
-"""Build the diff document used by the CLI and TUI (Stage 3).
+"""Build the diff document used by the CLI and TUI.
 
 This module joins the pure comparison (``compare.compare_scans``) with the
 noise controls (``noise``) and the readable summary (``summary``). It reads

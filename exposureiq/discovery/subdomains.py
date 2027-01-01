@@ -1,4 +1,4 @@
-"""Subdomain discovery for ExposureIQ (Stage 1, task: Subdomain discovery).
+"""Subdomain discovery for ExposureIQ.
 
 Engine: Subfinder (https://github.com/projectdiscovery/subfinder)
     A fast, passive tool that asks 50+ public sources (certificate logs, DNS

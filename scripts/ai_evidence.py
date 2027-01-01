@@ -36,9 +36,9 @@ from exposureiq.tui.app import ExposureIQApp
 from exposureiq.tui.domain_browser import DomainScreen
 
 if __package__:
-    from .stage5_natural_fake import NaturalEvidenceProvider
+    from .ai_natural_fake import NaturalEvidenceProvider
 else:
-    from stage5_natural_fake import NaturalEvidenceProvider
+    from ai_natural_fake import NaturalEvidenceProvider
 
 FAKE_KEY = "FAKE-EVIDENCE-KEY-ONLY-1234"
 
@@ -263,7 +263,7 @@ async def screenshots(output, root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", default="docs/stage5-evidence")
+    parser.add_argument("--output", default="docs/ai-evidence")
     parser.add_argument("--replace-generated", action="store_true", help="replace this generator's existing SVGs")
     args = parser.parse_args()
     output = Path(args.output)

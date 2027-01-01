@@ -1,4 +1,4 @@
-# ExposureIQ Report Format (Stage 4)
+# ExposureIQ Report Format
 
 ## Overview
 
@@ -136,10 +136,10 @@ other formats and the saved JSON are not changed. No network calls are made.
 
 1. **Cover + executive summary (page 1)** — brand logo, target, scan time, risk
    badge, plain-language summary, and severity totals. The executive summary is
-   on the first page as requested for Stage 4.
+   on the first page.
 2. **Findings** — every finding ordered by severity, with a coloured badge,
    asset, evidence, rule ID, and recommendation.
-3. **What changed** — the Stage 3 summary: headline, worse/better/neutral
+3. **What changed** — the scan diff summary: headline, worse/better/neutral
     net counts, highlights, all change lines, confirmation notes, and the full
     scan-by-scan change timeline.
 4. **Exposure at a glance** — a donut chart of findings by severity and a line
@@ -159,7 +159,7 @@ All change lines are retained.
 `exposureiq.report.model.build_report()` is pure data work. It takes:
 
 - a validated scan dictionary,
-- an optional Stage 3 diff document,
+- an optional scan diff document,
 - an optional list of older scans for the trend chart,
 - an optional generation timestamp and title.
 - an optional comparison-enabled flag so an opt-out is not described as missing history.

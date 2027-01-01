@@ -1,6 +1,6 @@
-"""Safe front-page fetch (Stage 2, Hassan).
+"""Safe front-page fetch.
 
-The one web request that every Stage 2 check shares. It only sends a request
+The one web request that every check shares. It only sends a request
 to hosts that is_in_scope() accepts, reads the front page once, and returns
 the "web response" dict from the shared pages (or None).
 """

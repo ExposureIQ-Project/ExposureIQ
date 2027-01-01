@@ -100,17 +100,17 @@
       "sha256": "23d1ab4c64d5a741ebb74fb6e0a87b8cbefb81eea87c2d4032e5eb1f87d23f91"
     },
     {
-      "file": "scripts/stage5_export_evidence.py",
+      "file": "scripts/ai_export_evidence.py",
       "bytes": 8185,
       "sha256": "25fd210a4fc2bce40fc941e596d04997c6ea712abe61cb0e7556bc512794330c"
     },
     {
-      "file": "scripts/stage5_firefox_check.py",
+      "file": "scripts/ai_firefox_check.py",
       "bytes": 21576,
       "sha256": "69f623e0446f738fe0c7cb96e3b17a2319330597ca8997adef4bb560b18780d2"
     },
     {
-      "file": "scripts/stage5_live_dom_check.cjs",
+      "file": "scripts/ai_live_dom_check.cjs",
       "bytes": 12292,
       "sha256": "3ba379ea3601bb2bc16270050ede22d20f00751f7c3dede304b73f02a15cb000"
     }

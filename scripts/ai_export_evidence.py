@@ -26,7 +26,7 @@ from exposureiq.viewer import make_server
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, default=Path("docs/stage5-evidence"))
+    parser.add_argument("--out", type=Path, default=Path("docs/ai-evidence"))
     parser.add_argument("--browser", action="store_true", help="use installed Firefox, without installing anything")
     parser.add_argument("--live", action="store_true", help="also check same-origin server chat using an offline fake")
     parser.add_argument("--live-repeats", type=int, choices=(1, 2, 3), default=1,
@@ -54,14 +54,14 @@ def main():
              "modes": ["simple", "technical"], "warnings": exported["warnings"], "scripts": 1, "inert_json_blocks": 0,
              "external_assets": 0, "network": "offline export uses connect-src none", "default_scan": view_id(scans[3])}
     if args.browser:
-        from stage5_firefox_check import check_offline
+        from ai_firefox_check import check_offline
 
         browser = check_offline(output, args.out / "live-drawer-offline-browser.png")
         (args.out / "live-drawer-offline-browser.json").write_text(json.dumps(browser, indent=2) + "\n", encoding="utf-8")
         print("PASS: real Firefox scan-only export checks, screenshot: " + browser["screenshot"])
         stats["browser"] = browser["browser"]
     if args.live:
-        from stage5_natural_fake import NaturalEvidenceProvider
+        from ai_natural_fake import NaturalEvidenceProvider
 
         runs = []
         for attempt in range(1, args.live_repeats + 1):
@@ -74,14 +74,14 @@ def main():
                 identifier = next(entry["id"] for entry in server.state.entries.values() if entry["scan"]["scan_id"] == "DEMO-HISTORY-04")
                 live_path = root / "live.html"
                 live_path.write_text(server.state.report_page(identifier), encoding="utf-8")
-                completed = subprocess.run(["node", "scripts/stage5_live_dom_check.cjs", str(live_path)], capture_output=True, text=True, timeout=60)
+                completed = subprocess.run(["node", "scripts/ai_live_dom_check.cjs", str(live_path)], capture_output=True, text=True, timeout=60)
                 (args.out / "live-drawer-dom-check.txt").write_text(completed.stdout + completed.stderr, encoding="utf-8")
                 print(completed.stdout, end="")
                 if completed.returncode:
                     print(completed.stderr, end="", file=sys.stderr)
                     return completed.returncode
                 if args.browser:
-                    from stage5_firefox_check import check_live
+                    from ai_firefox_check import check_live
 
                     browser = check_live(server, args.out / "live-drawer-browser.png", fake)
                     (args.out / "live-drawer-browser.json").write_text(json.dumps(browser, indent=2) + "\n", encoding="utf-8")
@@ -112,8 +112,8 @@ def main():
                     "exposureiq/viewer/export.py", "exposureiq/viewer/server.py",
                     "exposureiq/viewer/static/app.js", "exposureiq/viewer/static/index.html",
                     "exposureiq/viewer/static/live-chat.js", "exposureiq/viewer/static/live-chat.css",
-                    "exposureiq/viewer/static/report-session.js", "scripts/stage5_export_evidence.py",
-                    "scripts/stage5_firefox_check.py", "scripts/stage5_live_dom_check.cjs")
+                    "exposureiq/viewer/static/report-session.js", "scripts/ai_export_evidence.py",
+                    "scripts/ai_firefox_check.py", "scripts/ai_live_dom_check.cjs")
     def checksum(path):
         return {"bytes": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
     manifest = {"passed": True, "network": "loopback and offline fakes only; no real key/model/target",

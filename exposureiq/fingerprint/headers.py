@@ -1,4 +1,4 @@
-"""Security headers check (Stage 2, Hassan).
+"""Security headers check.
 
 Pure function: takes the web-response dict from fetch_front_page and returns
 raw findings (rule + detail only) for missing or weak security headers.

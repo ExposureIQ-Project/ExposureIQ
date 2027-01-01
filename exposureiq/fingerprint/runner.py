@@ -1,4 +1,4 @@
-"""Run opt-in Stage 2 checks sequentially, only after a successful scope check.
+"""Run opt-in checks sequentially, only after a successful scope check.
 
 Assets are annotated in place with the existing schema 0.2 fields. A failed host
 gets empty lists and a warning, never a claim that it is safe. No crawling or

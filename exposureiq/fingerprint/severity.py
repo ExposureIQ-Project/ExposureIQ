@@ -1,4 +1,4 @@
-"""Add plain-English priorities and recommendations to raw Stage 2 findings.
+"""Add plain-English priorities and recommendations to raw check findings.
 
 High: direct exposure of sensitive services or loss of usable HTTPS.
 Medium: weakened browser protections, certificate trust, or exposed administration.

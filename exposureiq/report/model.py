@@ -339,7 +339,7 @@ def build_report(scan: dict, *, diff: dict | None = None, history: list | None =
                  comparison_enabled: bool = True) -> dict:
     """Return a renderer-ready report dictionary for one validated scan.
 
-    ``diff`` is the Stage 3 diff document (``diffing.pipeline.build_diff``) when
+    ``diff`` is the scan diff document (``diffing.pipeline.build_diff``) when
     an earlier scan exists. ``history`` is filtered to compatible snapshots
     through the selected scan for all trend charts. ``comparison_enabled``
     distinguishes an opt-out from genuinely missing earlier history.

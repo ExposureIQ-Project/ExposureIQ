@@ -1,4 +1,4 @@
-"""Data-shape checks for Stage 2 (the "contract" shared by all checks).
+"""Data-shape checks (the "contract" shared by all checks).
 
 Each validator returns None when the data is fine and raises ValueError with a
 clear message when it is not. Nothing here touches the network.

@@ -1,4 +1,4 @@
-"""Pure scan comparison (Stage 3).
+"""Pure scan comparison.
 
 ``compare_scans(old, new)`` turns two validated scan dictionaries into a list of
 change dictionaries, and ``present_in(scan, change)`` answers whether the thing

@@ -13,8 +13,8 @@ deterministic scanner, scan-to-scan diffing, built-in HTML/PDF/DOCX reporting,
 and an optional advisory-only AI helper. The AI helper reads structured saved
 findings and drafts text; it never scans, chooses targets, or acts.
 
-**Status:** active development. Stages 1–5 (discovery, checks, diffing, reports,
-and optional AI) are implemented. Python 3.10+, MIT license.
+**Status:** active development. Discovery, checks, diffing, reports and the
+optional AI helper are implemented. Python 3.10+, MIT license.
 
 ---
 
@@ -57,7 +57,7 @@ ExposureIQ is built around three ideas:
 - **Local-first.** The AI layer works with local models (via Ollama), so scan
   data does not have to leave the machine. Remote providers are opt-in and require
   confirmation naming the configured host.
-- **One shared schema.** Every stage reads and writes the same versioned JSON
+- **One shared schema.** Every component reads and writes the same versioned JSON
   format, so parts can be extended independently.
 - **Humans stay in the loop.** Findings and report text are evidence for review,
   not automatic proof of a vulnerability.
@@ -257,8 +257,8 @@ names and findings, so keep it private. `--demo` is only an explicit offline fak
 `--json` gives structured output; `--no-fallback` exits nonzero on missing AI
 configuration, provider/tool failure or unverified claims. The default uses the
 verified template instead. See [safety and local/remote setup](docs/ai-safety.md),
-the [eight-step offline presentation](docs/stage5-presentation.md) and
-[twelve headless screenshots and evaluation](docs/stage5-evidence/README.md).
+the [eight-step offline presentation](docs/ai-presentation.md) and
+[twelve headless screenshots and evaluation](docs/ai-evidence/README.md).
 
 ### Windows helper
 
@@ -474,7 +474,7 @@ keys are not encrypted at rest. `EXPOSUREIQ_AI_KEY` may override a remote key,
 but is never saved. Chat and the last thirty redacted AI calls stay in memory.
 Saving **Off** hides AI controls and forgets the stored key. Logs are visible
 only in Developer mode. Review every draft before sharing it.
-The [offline evaluation](docs/stage5-evidence/evaluation.md) tests safety
+The [offline evaluation](docs/ai-evidence/evaluation.md) tests safety
 regressions with fakes, not any real model's accuracy.
 
 ---
@@ -493,10 +493,9 @@ passed**.
 ### Git workflow
 
 - Never commit to `main`. One task = one branch = one pull request.
-- Branch names: `<type>/s<stage>-<short-name>`, for example
-  `feature/s4-reports`.
+- Branch names: `<type>/<short-name>`, for example `feature/report-exports`.
 - Commit messages: `type(scope): summary`, then `What I did:`, `Why:`,
-  `How to test:`, and `Stage: <n>, <task>`.
+  and `How to test:`.
 
 ---
 

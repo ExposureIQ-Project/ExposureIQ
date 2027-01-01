@@ -1,4 +1,4 @@
-"""HTTPS and certificate checks (Stage 2, Task 3).
+"""HTTPS and certificate checks.
 
 Three functions:
 

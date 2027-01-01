@@ -1,7 +1,7 @@
 """Load a saved scan, build the report model, and write HTML/PDF/DOCX files.
 
 This is the only module in ``exposureiq.report`` that touches the filesystem.
-It reuses ``storage.load_scan`` (so the same validation applies) and the Stage 3
+It reuses ``storage.load_scan`` (so the same validation applies) and the scan
 diff pipeline (so "What changed" matches ``exposureiq diff``).
 """
 

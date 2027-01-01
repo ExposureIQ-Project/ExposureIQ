@@ -321,27 +321,27 @@ Optional export L3 remains off; no browser-to-provider transport is added.
 
 ## Observed evaluation and remaining validation
 
-[The evaluation table](stage5-evidence/evaluation.md) records **22/22** offline
+[The evaluation table](ai-evidence/evaluation.md) records **22/22** offline
 safety rows: eight normal summaries accepted, eight wrong drafts rejected with
 verified fallback, and six policy refusals with zero model calls. Cases include
 invented counts/severity/CVEs, missing high-rule coverage, hostile scan text,
 mixed history, empty/passive uncertainty and invalid JSON. These are safety
 regression tests, **not real-model accuracy evidence**.
 
-[Twelve SVGs](stage5-evidence/README.md) are real Textual headless captures with
+[Twelve SVGs](ai-evidence/README.md) are real Textual headless captures with
 only external font rules removed. The key is fake; remote consent was cancelled.
-[The full follow-up transcript](stage5-evidence/follow-up-transcript.md) uses the
+[The full follow-up transcript](ai-evidence/follow-up-transcript.md) uses the
 saved peak-exposure sample, **DEMO-HISTORY-04**, with the same eleven high findings
 as the reported example. Its shorter consequence reply uses fresh offline-fake
 wording, selected evidence and the code-added disclaimer, not a full high-finding
 report or proof of a breach.
-[Cross-interface transcripts](stage5-evidence/natural-chat-transcripts.md) record
+[Cross-interface transcripts](ai-evidence/natural-chat-transcripts.md) record
 twenty TUI/CLI/viewer cases and eighty-four observed turns, including both modes,
 host follow-ups, thanks and simulated timeout fallback.
-[Wheel smoke evidence](stage5-evidence/natural-short-fallback-package-check.txt) verifies imports and
+[Wheel smoke evidence](ai-evidence/natural-short-fallback-package-check.txt) verifies imports and
 packaged resources outside the editable tree, with networking blocked.
 
-[Real Firefox scan-only/live-drawer checks](stage5-evidence/live-drawer-browser.json)
+[Real Firefox scan-only/live-drawer checks](ai-evidence/live-drawer-browser.json)
 and three fresh-profile repeat runs use loopback HTTP and offline fakes only.
 They check browser presentation/transport, not a real model's accuracy. The
 shipped scripts also have fake-DOM/fake-fetch regression checks.
@@ -349,5 +349,5 @@ shipped scripts also have fake-DOM/fake-fetch regression checks.
 Not observed: a real AI service/key test or a Python 3.10 runtime test. Python 3.10
 grammar was checked, but is not a runtime claim. Existing Windows helper tests
 need PowerShell/native Windows. Full-suite output and exact skip reasons are in
-[latest full-suite output](stage5-evidence/natural-short-fallback-final-suite.txt); earlier suite
-logs and failed captures are retained in [the evidence index](stage5-evidence/README.md).
+[latest full-suite output](ai-evidence/natural-short-fallback-final-suite.txt); earlier suite
+logs and failed captures are retained in [the evidence index](ai-evidence/README.md).
