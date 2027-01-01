@@ -82,7 +82,7 @@ ExposureIQ is built around three ideas:
 | | Diff view in the terminal UI | Done |
 | **Reporting** | Offline domain dashboard with dated scan cards, newest first | Done |
 | | Findings table with severity colours | Done |
-| | "What changed" section from the Stage 3 summary | Done |
+| | "What changed" section from scan diffs | Done |
 | | Interactive charts: severity, hosts and findings over time | Done |
 | | PDF export with no external PDF dependency | Done |
 | | Automatic PDF after a successful scan | Done |
@@ -502,7 +502,7 @@ passed**.
 
 ## Team
 
-ExposureIQ is a student project built by these GitHub contributors:
+ExposureIQ was started by these contributors and is now open to everyone:
 
 - [@SaifDemos](https://github.com/SaifDemos)
 - [@hassanmohameed797](https://github.com/hassanmohameed797)

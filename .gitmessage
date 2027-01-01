@@ -9,8 +9,6 @@ Why:
 How to test:
 -
 
-Stage:
-
 # Lines starting with # are ignored.
 # Types: feat, fix, docs, test, refactor, chore
-# Scopes: discovery, checks, diff, report, ai, cli, lab, docs
+# Scopes: discovery, checks, diff, report, ai, cli, tui, viewer, docs

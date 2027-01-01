@@ -1,4 +1,4 @@
-# Stage 5: optional, read-only AI
+# Optional, read-only AI
 
 ExposureIQ works without AI. A **digest** is a small, code-built summary of saved
 scan facts. AI reads that summary, not a live target. Chat may explain selected
