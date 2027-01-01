@@ -215,8 +215,9 @@ exposureiq web --demo --port 0 # prints a private per-launch loopback URL
 
 Open the **full URL**, including its `#` fragment, in your browser. The viewer
 reads saved JSON; it cannot scan, change scope, run commands or receive an API
-key. Ctrl+C stops it. Secure file reads are unavailable on some platforms,
-including typical Windows installations; use the TUI or offline reports there.
+key. Ctrl+C stops it. It listens on `127.0.0.1` only; never expose it to a LAN.
+Windows users: see [local viewer on Windows](docs/local-viewer-windows.md) for
+starting it, browser and firewall notes, and what to do if the port is in use.
 
 In the TUI, click **⚙ Settings → AI settings**. **Off (no AI)** is the default
 and hides AI tabs/buttons. **Local URL** accepts a loopback-only OpenAI-compatible
