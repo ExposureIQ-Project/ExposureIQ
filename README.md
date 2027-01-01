@@ -520,8 +520,10 @@ Contributions are welcome, from code to docs to bug reports and ideas.
 3. Make the change, add tests where it makes sense, and open a pull request.
 
 **Security issues:** please do not open a public issue for vulnerabilities in
-ExposureIQ itself. Contact the maintainers privately via
-[TODO: add a private security contact or GitHub private vulnerability reporting link].
+ExposureIQ itself. Report them privately through
+[GitHub private vulnerability reporting](https://github.com/ExposureIQ-Project/ExposureIQ/security/advisories/new);
+see [SECURITY.md](SECURITY.md) for what to include and what must never be
+posted publicly.
 
 ---
 
